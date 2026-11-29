@@ -35,15 +35,18 @@
   const text = (id,value) => {document.getElementById(id).textContent=value;};
   const val = el => el ? el.value.trim() : '';
   function hasClientName(){ return !!(clientFirst && clientLast && val(clientFirst) && val(clientLast)); }
+  // Orario di arrivo -> Accoglienza, sempre, ad ogni ricalcolo
+  // Supplemento: Notturno 21:00-9:00 = +10€, Fuori orario 9:00-12:00 e 19:00-21:00 = +5€, Normale 12:00-19:00 = 0€
   function syncWelcomeFromArrival(){
     if(!arrival || !welcome) return;
     const time = arrival.value || '14:00';
     if(time >= '21:00' || time < '09:00') welcome.value = 'night';
     else if(time < '12:00' || time >= '19:00') welcome.value = 'outside';
     else welcome.value = 'none';
+    // Didascalia sotto Orario di arrivo - stringa intera
     if(arrivalNote){
-      if(time < '09:00') arrivalNote.textContent = `Orario ${time} - si riferisce alla notte tra la data reale di check-in selezionata ed il giorno dopo di arrivo risultante da calendario.`;
-      else if(time >= '21:00') arrivalNote.textContent = `Orario ${time} - si riferisce alla sera della data di check-in selezionata.`;
+      if(time >= '00:00' && time < '09:00') arrivalNote.textContent = `Orario ${time} - si riferisce alla notte tra la data reale di check-in selezionata ed il giorno dopo di arrivo risultante da calendario.`;
+      else if(time >= '21:00' && time <= '23:59') arrivalNote.textContent = `Orario ${time} - si riferisce alla sera della data di check-in selezionata.`;
       else arrivalNote.textContent = `Orario ${time} - si riferisce alla data di check-in selezionata.`;
     }
   }
