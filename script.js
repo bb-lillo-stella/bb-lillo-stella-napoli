@@ -56,7 +56,6 @@
   const CAUSALE = 'rimborso spese amministrazione';
   const PAY_UNLOCK_CODE = '1234';
   const PAY_UNLOCK_MINUTES = 30;
-  // ===== BANDA BLU: solo sostituzione mirata, resto invariato =====
   function fixTopBlueBand(){
     const OLD_RE = /Prenota diretto\s*✦\s*Senza commissioni\s*✦\s*Napoli/i;
     const NEW_TEXT = '✦ Prenota diretto e Senza commissioni a Napoli centro (piazza Carlo 3°) ✦';
@@ -93,7 +92,6 @@
       }
     }
   }
-  // ===== ELIMINA "aria condizionata" solo da Camera Single n.2 =====
   function stripACForSingola(){
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const nodes = [];
@@ -391,9 +389,10 @@
     const deductLabel = document.getElementById('owner-deduct-label-text');
     if(deductLabel) deductLabel.textContent = `solo struttura - detrai ricarica −${euros(acconto/100)}`;
   }
-  // ===== SPUNTA IN "IL TUO SOGGIORNO" - piccolo, area scura =====
+  // ===== SPUNTA "SOLO STRUTTURA" = STESSA FORMATTAZIONE USE-DAY MAGGIORENNI =====
+  // Copia esatta dello stile di #use-day-adult: label flex gap 10px, margin 12px 0,
+  // font-weight 600, line-height 1.4, checkbox 20x20, accent-color #000, testo nero
   function findStayContainer(){
-    // Trova il contenitore di "Il tuo soggiorno"
     const heads = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,p,span,div,legend'));
     for(const h of heads){
       if(/Il tuo soggiorno/i.test(h.textContent || '') && (h.textContent || '').trim().length < 60){
@@ -424,71 +423,78 @@
     }
     return findStayContainer();
   }
+  function styleLikeUseDayAdult(wrap, cb, txt){
+    // Stessa formattazione / posizione / colore della spunta maggiore età USE-DAY
+    wrap.setAttribute('data-owner-deduct-wrap','');
+    wrap.style.display = 'flex';
+    wrap.style.gap = '10px';
+    wrap.style.alignItems = 'flex-start';
+    wrap.style.margin = '12px 0';
+    wrap.style.cursor = 'pointer';
+    wrap.style.fontWeight = '600';
+    wrap.style.lineHeight = '1.4';
+    wrap.style.background = 'transparent';
+    wrap.style.color = 'inherit';
+    wrap.style.border = 'none';
+    wrap.style.padding = '0';
+    wrap.style.fontSize = '';
+    cb.style.width = '20px';
+    cb.style.height = '20px';
+    cb.style.flexShrink = '0';
+    cb.style.marginTop = '2px';
+    cb.style.accentColor = '#000';
+    cb.style.outline = '';
+    cb.style.outlineOffset = '';
+    txt.style.color = '';
+    txt.style.fontSize = '';
+    txt.style.fontWeight = '600';
+  }
   function injectOwnerDeduct(){
     const existing = document.getElementById('owner-deduct-recharge');
-    const black = findBlackArea();
-    const stay = findStayContainer();
     if(existing){
       const wrap = existing.closest('label');
-      if(wrap){
-        // Assicura stile piccolo e posizione dentro Il tuo soggiorno / area scura
-        wrap.style.fontSize = '.65em';
-        const sp = wrap.querySelector('span');
-        if(sp) sp.style.fontSize = '.65em';
-        if(black && !black.contains(wrap)) black.appendChild(wrap);
-        else if(stay && !stay.contains(wrap)) stay.appendChild(wrap);
+      const cb = existing;
+      const txt = wrap ? wrap.querySelector('span') : null;
+      if(wrap && cb && txt) styleLikeUseDayAdult(wrap, cb, txt);
+      // Se è finita dentro l'area nera, spostala fuori, subito dopo Il tuo soggiorno, come USE-DAY
+      const black = findBlackArea();
+      const stay = findStayContainer();
+      const inBlack = black && wrap && black.contains(wrap);
+      if(inBlack && stay){
+        // Mettila subito dopo il contenitore Il tuo soggiorno / prima del bottone invio
+        const target = send || stay;
+        if(target && target.parentElement) target.parentElement.insertBefore(wrap, target);
+        else stay.after(wrap);
         const info = document.getElementById('owner-deduct-info');
-        if(info && black && !black.contains(info)) black.appendChild(info);
+        if(info) wrap.after(info);
       }
+      if(wrap) wrap.style.display = 'flex';
       return;
     }
     const grand = document.getElementById('grand-total');
+    const stay = findStayContainer();
     if(!grand && !stay) return;
-    const container = black || stay || grand.closest('div, li, p, section') || grand.parentElement;
-    if(!container) return;
     const wrap = document.createElement('label');
     wrap.id = 'owner-deduct-wrap';
-    wrap.style.display = 'flex';
-    wrap.style.gap = '6px';
-    wrap.style.alignItems = 'center';
-    wrap.style.marginTop = '8px';
-    wrap.style.padding = '6px 8px';
-    wrap.style.borderRadius = '6px';
-    wrap.style.background = '#000';
-    wrap.style.color = '#fff';
-    wrap.style.fontSize = '.65em';
-    wrap.style.fontWeight = '600';
-    wrap.style.cursor = 'pointer';
-    wrap.style.lineHeight = '1.35';
-    wrap.style.border = '1px solid #fff';
     const cb = document.createElement('input');
     cb.type = 'checkbox';
     cb.id = 'owner-deduct-recharge';
-    cb.style.width = '16px';
-    cb.style.height = '16px';
-    cb.style.flexShrink = '0';
-    cb.style.margin = '0';
-    cb.style.accentColor = '#fff';
-    cb.style.outline = '1px solid #fff';
-    cb.style.cursor = 'pointer';
     const txt = document.createElement('span');
     txt.id = 'owner-deduct-label-text';
     txt.textContent = 'solo struttura - detrai ricarica −20,00 €';
-    txt.style.color = '#fff';
-    txt.style.fontSize = '.65em';
-    txt.style.fontWeight = '600';
     wrap.appendChild(cb);
     wrap.appendChild(txt);
-    // Dentro Il tuo soggiorno, in fondo all'area scura
-    container.appendChild(wrap);
+    styleLikeUseDayAdult(wrap, cb, txt);
+    // Posizione come USE-DAY: subito dopo Il tuo soggiorno, prima del bottone invio
+    if(send && send.parentElement) send.parentElement.insertBefore(wrap, send);
+    else if(stay) stay.after(wrap);
+    else if(grand) grand.parentElement.appendChild(wrap);
     const info = document.createElement('p');
     info.id = 'owner-deduct-info';
-    info.style.fontSize = '.65em';
-    info.style.color = '#fff';
+    info.style.fontSize = '.85em';
     info.style.margin = '4px 0 0';
-    info.style.padding = '0 8px';
-    info.style.lineHeight = '1.35';
-    container.appendChild(info);
+    info.style.lineHeight = '1.4';
+    wrap.after(info);
     cb.addEventListener('change', ()=>{ update(); });
   }
   let requestOpened = false;
@@ -523,7 +529,6 @@
     lastBaseTotalCents = valid ? baseTotalCents : 0;
     lastDepositCents = valid ? depositCents : 0;
     const accontoForDeduct = (topupChosenCents !== null) ? topupChosenCents : depositCents;
-    // Se spuntata detrai, se non spuntata NON aggiornare
     const totalCents = valid && isOwnerDeductChecked() ? Math.max(0, baseTotalCents - accontoForDeduct) : (valid ? baseTotalCents : 0);
     lastTotalCents = totalCents;
     const egRow=document.getElementById('extra-guest-row'); if(egRow) egRow.hidden=!valid||count!==3;
@@ -552,20 +557,16 @@
       deductRow.id = 'deduct-recharge-row';
       deductRow.style.display = 'flex';
       deductRow.style.justifyContent = 'space-between';
-      deductRow.style.fontSize = '.65em';
-      deductRow.style.color = '#fff';
-      deductRow.innerHTML = `<span style="font-size:.65em;color:#fff">Detrazione ricarica ricevuta</span><b id="deduct-recharge-total" style="font-size:.65em;color:#fff">—</b>`;
+      deductRow.style.fontSize = '.85em';
+      deductRow.innerHTML = `<span>Detrazione ricarica ricevuta</span><b id="deduct-recharge-total">—</b>`;
       const black = findBlackArea();
       if(black) black.appendChild(deductRow);
       else gt.parentElement?.insertBefore(deductRow, gt.parentElement.lastChild);
     }
     if(deductRow){
       deductRow.hidden = !valid || !isOwnerDeductChecked();
-      deductRow.style.fontSize = '.65em';
       const dt = document.getElementById('deduct-recharge-total');
-      if(dt){ dt.textContent = `−${euros(accontoForDeduct/100)}`; dt.style.color = '#fff'; dt.style.fontSize = '.65em'; }
-      const sp = deductRow.querySelector('span');
-      if(sp){ sp.style.fontSize = '.65em'; sp.style.color = '#fff'; }
+      if(dt) dt.textContent = `−${euros(accontoForDeduct/100)}`;
     }
     text('deposit-summary',valid&&payment.value==='deposit'?t("Acconto indicativo: {deposit}. Saldo all'arrivo: {balance}, tassa inclusa.",{deposit:euros(depositCents/100),balance:euros((totalCents-depositCents)/100)}):'');
     if(error){ error.hidden=!invalid; error.textContent=invalid?t('Le date non sono valide. Il check-in non può essere nel passato e il check-out deve essere dopo il check-in.'):''; }
@@ -627,8 +628,6 @@
     const link=document.createElement('a');link.href=href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=t('Apri WhatsApp');
     if(status) status.append(document.createTextNode(' '+t('Se WhatsApp non si apre, usa questo link.')+' '),link);
   });
-
-  // ============ PREVENTIVO USE-DAY ============
   function findUseDayScope(){
     const all = Array.from(document.querySelectorAll('section, div, form, article'));
     for(const el of all){
@@ -766,8 +765,6 @@
   injectUseDayAdultCheckbox();
   setTimeout(()=>{ injectUseDayAdultLabel(); injectUseDayAdultCheckbox(); }, 500);
   setTimeout(()=>{ injectUseDayAdultLabel(); injectUseDayAdultCheckbox(); }, 1500);
-
-  // ============ 04 PAGAMENTO ============
   function injectCompactCSS(){
     if(document.querySelector('#compact-spacing-css')) return;
     const s = document.createElement('style');
@@ -787,12 +784,9 @@
       #payment-section-04 button,#payment-section-04 select,#payment-section-04 input{padding:8px 10px;border-radius:8px;border:1px solid #ccc;font-size:.95em}
       #payment-section-04 .pay-btn{cursor:pointer;background:#111;color:#fff;border:0;font-weight:700;width:100%}
       #payment-section-04 .pay-btn2{cursor:pointer;background:#fff;color:#111;border:1px solid #111;font-weight:700}
-      #owner-deduct-wrap{font-size:.65em !important;color:#fff !important;background:#000 !important}
-      #owner-deduct-wrap span{font-size:.65em !important;color:#fff !important}
-      #owner-deduct-wrap input{width:16px !important;height:16px !important}
-      #owner-deduct-info{font-size:.65em !important;color:#fff !important}
-      #deduct-recharge-row{font-size:.65em !important;color:#fff !important}
-      #deduct-recharge-row b, #deduct-recharge-row span{font-size:.65em !important;color:#fff !important}
+      #owner-deduct-wrap{display:flex !important;gap:10px !important;align-items:flex-start !important;margin:12px 0 !important;cursor:pointer !important;font-weight:600 !important;line-height:1.4 !important;background:transparent !important;color:inherit !important;border:none !important;padding:0 !important}
+      #owner-deduct-wrap span{font-weight:600 !important;line-height:1.4 !important;color:inherit !important}
+      #owner-deduct-wrap input{width:20px !important;height:20px !important;flex-shrink:0 !important;margin-top:2px !important;accent-color:#000 !important}
     `;
     document.head.appendChild(s);
   }
@@ -996,7 +990,6 @@
     sec.querySelector('#pay-confirm-copy')?.addEventListener('click', async ()=>{
       const msgEl = sec.querySelector('#pay-topup-msg');
       const preview = sec.querySelector('#pay-confirm-preview');
-      // NON forzare la spunta: rispetta la scelta del gestore in Il tuo soggiorno
       update();
       const msg = buildConfirmMessage();
       if(preview) preview.textContent = msg;
@@ -1015,6 +1008,5 @@
   removePaymentConditions();
   setTimeout(()=>{ injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); fixTopBlueBand(); removePaymentConditions(); update(); }, 500);
   setTimeout(()=>{ renameGalleryTo05(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); fixTopBlueBand(); removePaymentConditions(); }, 1500);
-
   update();
 })();
