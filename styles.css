@@ -27,3 +27,14 @@
 .ribbon span{white-space:normal;line-height:1.6;overflow-wrap:anywhere}
 @media(max-width:1000px){header nav{gap:16px}}
 @media(max-width:600px){.header-actions{gap:8px}.header-actions>.pill{display:none}#language{max-width:132px;font-size:12px}.logo{gap:8px}header{gap:8px;padding:10px 12px}.room-heading{flex-wrap:wrap}.room-heading h3{flex:1;min-width:150px}.room-heading p{flex-shrink:0}.summary .total{flex-wrap:wrap}.payment-terms{font-size:12px}}
+
+/* PRENOTA diretto - NOTE cliente - AREA 02, sotto il preventivo */
+.client-notes{margin-top:28px;padding:22px;border:1px solid #d9c7b2;border-radius:18px;background:#fffaf4}
+.client-notes h3{margin:0 0 6px;font-size:20px}
+.client-notes-desc{margin:0 0 16px;color:#5b4a3f;line-height:1.6;font-size:14px}
+.client-notes-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.client-notes-grid label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px;text-transform:none;letter-spacing:normal;color:var(--ink)}
+.client-notes-grid input,.client-notes-grid select{padding:10px 12px;border:1px solid #cdbfae;border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
+.client-notes .error{margin-top:14px}
+.client-notes .tax-note{color:var(--muted);font-size:12px!important;margin-top:12px}
+@media(max-width:700px){.client-notes-grid{grid-template-columns:1fr}.client-notes{padding:18px}}
