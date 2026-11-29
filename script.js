@@ -4,7 +4,6 @@
   const checkin = document.querySelector('#checkin');
   const checkout = document.querySelector('#checkout');
   const arrival = document.querySelector('#arrival-time');
-  // CORREZIONE: se #arrival-note non esiste in index.html, la crea da solo
   let arrivalNote = document.querySelector('#arrival-note');
   if(!arrivalNote && arrival && arrival.parentElement){
     arrivalNote = document.createElement('span');
@@ -47,15 +46,12 @@
   const text = (id,value) => {document.getElementById(id).textContent=value;};
   const val = el => el ? el.value.trim() : '';
   function hasClientName(){ return !!(clientFirst && clientLast && val(clientFirst) && val(clientLast)); }
-  // Orario di arrivo -> Accoglienza + didascalia, sempre, ad ogni ricalcolo
-  // Supplemento: 21:00 - 9:00 = notturno +10€, 9:00-12:00 e 19:00-21:00 = +5€, 12:00-19:00 = 0€
   function syncWelcomeFromArrival(){
     if(!arrival || !welcome) return;
     const time = arrival.value || '14:00';
     if(time >= '21:00' || time < '09:00') welcome.value = 'night';
     else if(time < '12:00' || time >= '19:00') welcome.value = 'outside';
     else welcome.value = 'none';
-    // Didascalia sotto Orario di arrivo - stringa intera, sempre visibile
     if(arrivalNote){
       if(time >= '00:00' && time < '09:00') arrivalNote.textContent = `Orario ${time} - si riferisce alla notte tra la data reale di check-in selezionata ed il giorno dopo di arrivo risultante da calendario.`;
       else if(time >= '21:00' && time <= '23:59') arrivalNote.textContent = `Orario ${time} - si riferisce alla sera della data di check-in selezionata.`;
@@ -175,7 +171,7 @@
     if(b.transferCents)lines.push(`${t('Trasferimento aeroporto')}: ${euros(b.transferCents/100)}`);
     lines.push(`${t('Totale')}: ${euros(b.totalCents/100)}`,`${t('Modalità di pagamento')}: ${t(paymentNames[payment.value])}`);
     if(payment.value==='deposit')lines.push(t("Acconto indicativo: {deposit}. Saldo all'arrivo: {balance}, tassa inclusa.",{deposit:euros(b.depositCents/100),balance:euros((b.totalCents-b.depositCents)/100)}));
-    lines.push(t('Gli sconti si applicano al soggiorno e al supplemento terzo ospite; la tassa di soggiorno resta separata. L\'acconto indicativo è il 20% del soggiorno scontato. Modalità di versamento e importi da confermare con la struttura.'));
+    lines.push(t('Gli sconti si applicano al soggiorno camera e al supplemento terzo ospite; la tassa di soggiorno resta separata. Se scelta l\'opzione, l\'acconto indicativo è il 20% del soggiorno scontato. Modalità di versamento e importi da confermare con la struttura.'));
     lines.push('', '--- PRENOTA diretto - NOTE cliente ---', `Nome: ${val(clientFirst)}`, `Cognome: ${val(clientLast)}`);
     if(val(clientNat)) lines.push(`Nazionalità: ${val(clientNat)}`);
     if(val(clientCity)) lines.push(`a) Città di residenza: ${val(clientCity)}`);
