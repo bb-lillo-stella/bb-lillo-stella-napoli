@@ -56,52 +56,45 @@
   const CAUSALE = 'rimborso spese amministrazione';
   const PAY_UNLOCK_CODE = '1234';
   const PAY_UNLOCK_MINUTES = 30;
+  // ===== BANDA BLU: SOLO sostituzione mirata, resto invariato =====
   function fixTopBlueBand(){
+    const OLD_RE = /Prenota diretto\s*✦\s*Senza commissioni\s*✦\s*Napoli/i;
     const NEW_TEXT = '✦ Prenota diretto e Senza commissioni a Napoli centro (piazza Carlo 3°) ✦';
-    const all = Array.from(document.querySelectorAll('header *, body > *:first-child *, [class*="top"], [class*="banner"], [class*="bar"], [class*="announce"], [class*="notice"]'));
-    for(const el of all){
-      if(el.children.length > 2) continue;
-      const txt = (el.textContent || '').trim();
-      if(/Prenota diretto/i.test(txt) && /Senza commissioni/i.test(txt)){
-        if(el.children.length === 0 || txt.length < 120){
-          el.textContent = NEW_TEXT;
-          el.setAttribute('data-topband-fixed','1');
-          return true;
-        }
-      }
-    }
+    // Se è già nuova, non toccare altro
+    if(document.body.textContent.includes('piazza Carlo 3°')) return true;
+    // Sostituisci SOLO quella frase nei nodi testo, lasciando tutto il resto della banda invariato
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    let node;
-    while(node = walker.nextNode()){
-      if(/Prenota diretto/i.test(node.nodeValue || '') && /Senza commissioni/i.test(node.nodeValue || '')){
-        node.nodeValue = NEW_TEXT;
-        return true;
-      }
+    let node, done = false;
+    const nodes = [];
+    while(node = walker.nextNode()) nodes.push(node);
+    for(const n of nodes){
+      if(!n.nodeValue || !OLD_RE.test(n.nodeValue)) continue;
+      // Non toccare script/style e non toccare la sezione pagamento
+      const parent = n.parentElement;
+      if(parent && (parent.closest('script, style, #payment-section-04'))) continue;
+      n.nodeValue = n.nodeValue.replace(OLD_RE, NEW_TEXT);
+      done = true;
     }
-    return false;
+    return done;
   }
   function removePaymentConditions(){
-    const candidates = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,p,a,button,li,span,summary,details,section,div'));
+    // Elimina SOLO "Condizioni di pagamento", non toccare altro
+    const candidates = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,p,a,button,li,span,summary'));
     for(const el of candidates){
       const txt = (el.textContent || '').trim();
       if(/^Condizioni di pagamento$/i.test(txt)){
-        const sec = el.closest('section');
-        if(sec && (sec.textContent || '').trim().length < 600) sec.style.display = 'none';
-        else el.style.display = 'none';
+        // Se è un link/voce di menu, nascondi solo quella voce
+        if(el.tagName === 'A' || el.tagName === 'LI' || el.tagName === 'BUTTON') el.style.display = 'none';
+        else {
+          const sec = el.closest('section');
+          // Nascondi la sezione SOLO se è interamente dedicata a Condizioni di pagamento
+          if(sec && /^Condizioni di pagamento/i.test((sec.textContent || '').trim().slice(0,30)) && (sec.textContent || '').trim().length < 800) sec.style.display = 'none';
+          else el.style.display = 'none';
+        }
       }
       if(el.tagName === 'SUMMARY' && /Condizioni di pagamento/i.test(txt)){
         const det = el.closest('details');
         if(det) det.style.display = 'none';
-        else el.parentElement && (el.parentElement.style.display = 'none');
-      }
-    }
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    const nodes = [];
-    while(walker.nextNode()) nodes.push(walker.currentNode);
-    for(const n of nodes){
-      if(/^\s*Condizioni di pagamento\s*$/i.test(n.nodeValue || '')){
-        const p = n.parentElement;
-        if(p) p.style.display = 'none';
       }
     }
   }
@@ -399,7 +392,6 @@
         ? `Detrazione attiva: Totale base ${euros(lastBaseTotalCents/100)} − ricarica ${euros(acconto/100)} = Totale aggiornato ${euros(total/100)}`
         : `Totale base ${euros(lastBaseTotalCents/100)}. Spunta la casella solo struttura per detrarre la ricarica.`;
     }
-    // Aggiorna testo spunta a sinistra area scura con importo -20,00 € esempio
     const deductLabel = document.getElementById('owner-deduct-label-text');
     if(deductLabel){
       deductLabel.textContent = `Solo struttura: detrai ricarica  −${euros(acconto/100)}`;
@@ -432,7 +424,6 @@
     if(existing){
       const wrap = existing.closest('label');
       if(black && wrap){
-        // Metti la spunta a sinistra, in alto nell'area scura
         wrap.style.order = '-1';
         if(black.firstChild !== wrap) black.insertBefore(wrap, black.firstChild);
         const info = document.getElementById('owner-deduct-info');
@@ -479,7 +470,6 @@
     txt.style.fontWeight = '700';
     wrap.appendChild(cb);
     wrap.appendChild(txt);
-    // A sinistra / in alto nell'area scura
     if(black){
       if(black.firstChild) black.insertBefore(wrap, black.firstChild);
       else black.appendChild(wrap);
@@ -549,7 +539,6 @@
     if (document.getElementById('welcome-total')) text('welcome-total',euros(welcomeCents/100));
     if (document.getElementById('transfer-total')) text('transfer-total',euros(transferCents/100));
     text('discount-total',`−${euros(discountCents/100)}`);text('grand-total',euros(totalCents/100));
-    // Detrazione ricarica ricevuta: carattere dimezzato (0.4em)
     let deductRow = document.getElementById('deduct-recharge-row');
     if(!deductRow && document.getElementById('grand-total')){
       const gt = document.getElementById('grand-total');
