@@ -56,6 +56,43 @@
   const CAUSALE = 'rimborso spese amministrazione';
   const PAY_UNLOCK_CODE = '1234';
   const PAY_UNLOCK_MINUTES = 30;
+  // ===== BANDA BLU: solo sostituzione mirata, resto invariato =====
+  function fixTopBlueBand(){
+    const OLD_RE = /Prenota diretto\s*✦\s*Senza commissioni\s*✦\s*Napoli/i;
+    const NEW_TEXT = '✦ Prenota diretto e Senza commissioni a Napoli centro (piazza Carlo 3°) ✦';
+    if(document.body.textContent.includes('piazza Carlo 3°')) return true;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let node;
+    while(node = walker.nextNode()) nodes.push(node);
+    let done = false;
+    for(const n of nodes){
+      if(!n.nodeValue || !OLD_RE.test(n.nodeValue)) continue;
+      const parent = n.parentElement;
+      if(parent && parent.closest('script, style, #payment-section-04')) continue;
+      n.nodeValue = n.nodeValue.replace(OLD_RE, NEW_TEXT);
+      done = true;
+    }
+    return done;
+  }
+  function removePaymentConditions(){
+    const candidates = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,p,a,button,li,span,summary'));
+    for(const el of candidates){
+      const txt = (el.textContent || '').trim();
+      if(/^Condizioni di pagamento$/i.test(txt)){
+        if(el.tagName === 'A' || el.tagName === 'LI' || el.tagName === 'BUTTON') el.style.display = 'none';
+        else {
+          const sec = el.closest('section');
+          if(sec && /^Condizioni di pagamento/i.test((sec.textContent || '').trim().slice(0,30)) && (sec.textContent || '').trim().length < 800) sec.style.display = 'none';
+          else el.style.display = 'none';
+        }
+      }
+      if(el.tagName === 'SUMMARY' && /Condizioni di pagamento/i.test(txt)){
+        const det = el.closest('details');
+        if(det) det.style.display = 'none';
+      }
+    }
+  }
   // ===== ELIMINA "aria condizionata" solo da Camera Single n.2 =====
   function stripACForSingola(){
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -63,22 +100,18 @@
     while(walker.nextNode()) nodes.push(walker.currentNode);
     for(const node of nodes){
       if(!node.nodeValue || !/aria condizionata/i.test(node.nodeValue)) continue;
-      // Controlla se questo testo sta nella card / blocco della Single n.2
       let el = node.parentElement;
       let scopeText = '';
       let hops = 0;
       let scope = el;
       while(scope && hops < 6){ scopeText += ' ' + (scope.textContent || ''); scope = scope.parentElement; hops++; }
       const isSingola = /uso misto|Matrimoniale Single n\.?\s*2|Single n\.?\s*2/i.test(scopeText);
-      // Se non siamo sicuri che sia la Single, ma il blocco contiene SOLO la Single, eliminalo comunque se il blocco non contiene altre camere
       const hasOtherRoom = /Camera Rossa|balcone n\.?\s*1|Matrimoniale n\.?\s*3/i.test(scopeText) && !isSingola;
       if(isSingola && !hasOtherRoom){
         node.nodeValue = node.nodeValue.replace(/,?\s*aria condizionata\.?/gi, '').replace(/\s{2,}/g,' ').trim();
-        // Se l'elemento resta vuoto o solo punteggiatura, nascondilo
         if(el && /^[\s,.\-–—]*$/.test(el.textContent || '')) el.style.display = 'none';
       }
     }
-    // Pulizia extra: se ci sono <li> / <span> che contengono solo "aria condizionata" dentro la card Single
     document.querySelectorAll('li, span, p, div').forEach(el=>{
       if(!/^\s*aria condizionata\s*\.?\s*$/i.test(el.textContent || '')) return;
       let scope = el, txt = '', hops = 0;
@@ -252,6 +285,14 @@
         else lines.splice(2, 0, `Numero notti (check-in / check-out): ${lastNights}`);
         fixed = lines.join('\n');
       }
+      if(!/Soggiorno:/i.test(fixed) && lastNights && guests){
+        const lines = fixed.split('\n');
+        const idx = lines.findIndex(l=>/Numero notti/i.test(l));
+        const sogg = `Soggiorno: ${lastNights} · Ospiti: ${guests.value || '1'}`;
+        if(idx >= 0) lines.splice(idx+1, 0, sogg);
+        else lines.splice(2, 0, sogg);
+        fixed = lines.join('\n');
+      }
       if(fixed === decoded) return url;
       u.searchParams.set('text', fixed);
       return u.toString();
@@ -345,85 +386,108 @@
     if(deductInfo){
       deductInfo.textContent = isOwnerDeductChecked()
         ? `Detrazione attiva: Totale base ${euros(lastBaseTotalCents/100)} − ricarica ${euros(acconto/100)} = Totale aggiornato ${euros(total/100)}`
-        : `Totale base ${euros(lastBaseTotalCents/100)}. Spunta la casella solo struttura per detrarre la ricarica.`;
+        : `Totale base ${euros(lastBaseTotalCents/100)}. Spunta per detrarre la ricarica.`;
     }
+    const deductLabel = document.getElementById('owner-deduct-label-text');
+    if(deductLabel) deductLabel.textContent = `solo struttura - detrai ricarica −${euros(acconto/100)}`;
   }
-  // ===== SPUNTA SOLO STRUTTURA DENTRO AREA NERA, TESTO BIANCO PICCOLO =====
-  function findBlackArea(){
-    const grand = document.getElementById('grand-total');
-    if(!grand) return null;
-    let el = grand;
-    while(el && el !== document.body){
-      try{
-        const cs = getComputedStyle(el);
-        const bg = cs.backgroundColor || '';
-        const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-        if(m){
-          const r = Number(m[1]), g = Number(m[2]), b = Number(m[3]);
-          const lum = 0.299*r + 0.587*g + 0.114*b;
-          if(lum < 90) return el;
-        }
-        if(/black|dark|nero|summary|total|totale/i.test(el.className || '') && el !== grand) {
-          // continua a salire, preferiamo il contenitore nero vero
-        }
-      }catch(_){}
-      el = el.parentElement;
+  // ===== SPUNTA IN "IL TUO SOGGIORNO" - piccolo, area scura =====
+  function findStayContainer(){
+    // Trova il contenitore di "Il tuo soggiorno"
+    const heads = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,p,span,div,legend'));
+    for(const h of heads){
+      if(/Il tuo soggiorno/i.test(h.textContent || '') && (h.textContent || '').trim().length < 60){
+        let el = h;
+        for(let i=0;i<4 && el.parentElement;i++) el = el.parentElement;
+        return el;
+      }
     }
     return null;
   }
+  function findBlackArea(){
+    const grand = document.getElementById('grand-total');
+    if(grand){
+      let el = grand;
+      while(el && el !== document.body){
+        try{
+          const cs = getComputedStyle(el);
+          const bg = cs.backgroundColor || '';
+          const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+          if(m){
+            const r = Number(m[1]), g = Number(m[2]), b = Number(m[3]);
+            const lum = 0.299*r + 0.587*g + 0.114*b;
+            if(lum < 90) return el;
+          }
+        }catch(_){}
+        el = el.parentElement;
+      }
+    }
+    return findStayContainer();
+  }
   function injectOwnerDeduct(){
     const existing = document.getElementById('owner-deduct-recharge');
+    const black = findBlackArea();
+    const stay = findStayContainer();
     if(existing){
-      // Se esiste già ma non è nell'area nera, spostala
-      const black = findBlackArea();
       const wrap = existing.closest('label');
-      if(black && wrap && !black.contains(wrap)){
-        black.appendChild(wrap);
+      if(wrap){
+        // Assicura stile piccolo e posizione dentro Il tuo soggiorno / area scura
+        wrap.style.fontSize = '.65em';
+        const sp = wrap.querySelector('span');
+        if(sp) sp.style.fontSize = '.65em';
+        if(black && !black.contains(wrap)) black.appendChild(wrap);
+        else if(stay && !stay.contains(wrap)) stay.appendChild(wrap);
         const info = document.getElementById('owner-deduct-info');
-        if(info) black.appendChild(info);
+        if(info && black && !black.contains(info)) black.appendChild(info);
       }
       return;
     }
     const grand = document.getElementById('grand-total');
-    if(!grand) return;
-    const black = findBlackArea();
-    const container = black || grand.closest('div, li, p, section') || grand.parentElement;
+    if(!grand && !stay) return;
+    const container = black || stay || grand.closest('div, li, p, section') || grand.parentElement;
     if(!container) return;
     const wrap = document.createElement('label');
     wrap.id = 'owner-deduct-wrap';
     wrap.style.display = 'flex';
     wrap.style.gap = '6px';
-    wrap.style.alignItems = 'flex-start';
+    wrap.style.alignItems = 'center';
     wrap.style.marginTop = '8px';
     wrap.style.padding = '6px 8px';
     wrap.style.borderRadius = '6px';
     wrap.style.background = '#000';
     wrap.style.color = '#fff';
-    wrap.style.fontSize = '.8em';
+    wrap.style.fontSize = '.65em';
     wrap.style.fontWeight = '600';
     wrap.style.cursor = 'pointer';
     wrap.style.lineHeight = '1.35';
+    wrap.style.border = '1px solid #fff';
     const cb = document.createElement('input');
     cb.type = 'checkbox';
     cb.id = 'owner-deduct-recharge';
-    cb.style.width = '14px';
-    cb.style.height = '14px';
+    cb.style.width = '16px';
+    cb.style.height = '16px';
     cb.style.flexShrink = '0';
-    cb.style.marginTop = '1px';
+    cb.style.margin = '0';
     cb.style.accentColor = '#fff';
+    cb.style.outline = '1px solid #fff';
+    cb.style.cursor = 'pointer';
     const txt = document.createElement('span');
-    txt.textContent = 'Solo struttura: detrai importo ricaricato dal preventivo “Il tuo soggiorno”';
+    txt.id = 'owner-deduct-label-text';
+    txt.textContent = 'solo struttura - detrai ricarica −20,00 €';
     txt.style.color = '#fff';
-    txt.style.fontSize = '.8em';
+    txt.style.fontSize = '.65em';
+    txt.style.fontWeight = '600';
     wrap.appendChild(cb);
     wrap.appendChild(txt);
+    // Dentro Il tuo soggiorno, in fondo all'area scura
     container.appendChild(wrap);
     const info = document.createElement('p');
     info.id = 'owner-deduct-info';
-    info.style.fontSize = '.8em';
+    info.style.fontSize = '.65em';
     info.style.color = '#fff';
     info.style.margin = '4px 0 0';
     info.style.padding = '0 8px';
+    info.style.lineHeight = '1.35';
     container.appendChild(info);
     cb.addEventListener('change', ()=>{ update(); });
   }
@@ -459,6 +523,7 @@
     lastBaseTotalCents = valid ? baseTotalCents : 0;
     lastDepositCents = valid ? depositCents : 0;
     const accontoForDeduct = (topupChosenCents !== null) ? topupChosenCents : depositCents;
+    // Se spuntata detrai, se non spuntata NON aggiornare
     const totalCents = valid && isOwnerDeductChecked() ? Math.max(0, baseTotalCents - accontoForDeduct) : (valid ? baseTotalCents : 0);
     lastTotalCents = totalCents;
     const egRow=document.getElementById('extra-guest-row'); if(egRow) egRow.hidden=!valid||count!==3;
@@ -487,18 +552,20 @@
       deductRow.id = 'deduct-recharge-row';
       deductRow.style.display = 'flex';
       deductRow.style.justifyContent = 'space-between';
-      deductRow.style.fontSize = '.8em';
+      deductRow.style.fontSize = '.65em';
       deductRow.style.color = '#fff';
-      deductRow.innerHTML = `<span>Detrazione ricarica ricevuta</span><b id="deduct-recharge-total">—</b>`;
-      // Mettila dentro l'area nera se c'è
+      deductRow.innerHTML = `<span style="font-size:.65em;color:#fff">Detrazione ricarica ricevuta</span><b id="deduct-recharge-total" style="font-size:.65em;color:#fff">—</b>`;
       const black = findBlackArea();
       if(black) black.appendChild(deductRow);
       else gt.parentElement?.insertBefore(deductRow, gt.parentElement.lastChild);
     }
     if(deductRow){
       deductRow.hidden = !valid || !isOwnerDeductChecked();
+      deductRow.style.fontSize = '.65em';
       const dt = document.getElementById('deduct-recharge-total');
-      if(dt){ dt.textContent = `−${euros(accontoForDeduct/100)}`; dt.style.color = '#fff'; }
+      if(dt){ dt.textContent = `−${euros(accontoForDeduct/100)}`; dt.style.color = '#fff'; dt.style.fontSize = '.65em'; }
+      const sp = deductRow.querySelector('span');
+      if(sp){ sp.style.fontSize = '.65em'; sp.style.color = '#fff'; }
     }
     text('deposit-summary',valid&&payment.value==='deposit'?t("Acconto indicativo: {deposit}. Saldo all'arrivo: {balance}, tassa inclusa.",{deposit:euros(depositCents/100),balance:euros((totalCents-depositCents)/100)}):'');
     if(error){ error.hidden=!invalid; error.textContent=invalid?t('Le date non sono valide. Il check-in non può essere nel passato e il check-out deve essere dopo il check-in.'):''; }
@@ -720,11 +787,12 @@
       #payment-section-04 button,#payment-section-04 select,#payment-section-04 input{padding:8px 10px;border-radius:8px;border:1px solid #ccc;font-size:.95em}
       #payment-section-04 .pay-btn{cursor:pointer;background:#111;color:#fff;border:0;font-weight:700;width:100%}
       #payment-section-04 .pay-btn2{cursor:pointer;background:#fff;color:#111;border:1px solid #111;font-weight:700}
-      #owner-deduct-wrap{font-size:.8em !important;color:#fff !important;background:#000 !important}
-      #owner-deduct-wrap span{font-size:.8em !important;color:#fff !important}
-      #owner-deduct-info{font-size:.8em !important;color:#fff !important}
-      #deduct-recharge-row{font-size:.8em !important;color:#fff !important}
-      #deduct-recharge-row b{color:#fff !important}
+      #owner-deduct-wrap{font-size:.65em !important;color:#fff !important;background:#000 !important}
+      #owner-deduct-wrap span{font-size:.65em !important;color:#fff !important}
+      #owner-deduct-wrap input{width:16px !important;height:16px !important}
+      #owner-deduct-info{font-size:.65em !important;color:#fff !important}
+      #deduct-recharge-row{font-size:.65em !important;color:#fff !important}
+      #deduct-recharge-row b, #deduct-recharge-row span{font-size:.65em !important;color:#fff !important}
     `;
     document.head.appendChild(s);
   }
@@ -757,15 +825,22 @@
   function buildConfirmMessage(){
     const b = update();
     const acc = currentAccontoCents();
+    const count = guests ? Number(guests.value || 1) : 1;
+    const deducted = isOwnerDeductChecked();
     const lines = [];
     lines.push(`Nome: ${val(clientFirst)}`);
     lines.push(`Cognome: ${val(clientLast)}`);
     if(checkin && checkin.value) lines.push(`Check-in: ${fmtDate(checkin.value)} · Orario di arrivo: ${b.arrivalTime || '14:00'}`);
     lines.push(`Numero notti (check-in / check-out): ${b.nights}`);
+    lines.push(`Soggiorno: ${b.nights} · Ospiti: ${count}`);
     if(checkout && checkout.value) lines.push(`Check-out: ${fmtDate(checkout.value)} · entro le 10:30`);
     if(room) lines.push(`Camera: ${t(rooms[room.value].name)}`);
     lines.push(`Totale preventivo base: ${euros(lastBaseTotalCents/100)}`);
     lines.push(`Importo ricaricato ricevuto: ${euros(acc/100)}`);
+    if(deducted){
+      lines.push(`Detrazione ricarica ricevuta: −${euros(acc/100)}`);
+      lines.push(`Totale aggiornato dopo detrazione: ${euros(lastTotalCents/100)}`);
+    }
     lines.push(`Saldo da versare in contanti in struttura: ${euros(lastTotalCents/100)}`);
     lines.push('');
     lines.push('Conferma: abbiamo ricevuto la ricarica. Ci reinvii su whatsapp il preventivo aggiornato con la detrazione dell’importo ricaricato come sopra. Grazie!');
@@ -838,7 +913,7 @@
           <p style="font-size:.8em;margin:2px 0">Compilato automaticamente da “PRENOTA diretto - NOTE cliente”.</p>
           <button type="button" class="pay-btn" id="pay-topup-send">Invia richiesta ricarica su WhatsApp</button>
           <button type="button" class="pay-btn2" id="pay-confirm-copy" style="width:100%;margin-top:8px">Copia conferma ricarica ricevuta per WhatsApp</button>
-          <p style="font-size:.85em">Conferma: stesso messaggio del cliente, aggiornato con detrazione ricarica. Copia e incolla su WhatsApp come conferma di aver ricevuto la ricarica.</p>
+          <p style="font-size:.85em">Conferma: usa la spunta in “Il tuo soggiorno”. Se spuntata detrae la ricarica, se non spuntata non aggiorna il preventivo.</p>
           <p id="pay-topup-msg" style="font-size:.85em;color:#c00;min-height:1em"></p>
           <p id="pay-confirm-preview" style="font-size:.85em;white-space:pre-wrap;background:#f7f7f7;padding:8px;border-radius:8px"></p>
         </div>
@@ -907,10 +982,12 @@
       const acconto = currentAccontoCents();
       if(!lastBaseTotalCents){ if(msgEl) msgEl.textContent = 'Prima fai il preventivo sopra: Totale preventivo non ancora calcolato.'; return; }
       if(!causaleCb || !causaleCb.checked){ if(msgEl) msgEl.textContent = 'Spunta la casella causale “rimborso spese amministrazione”.'; causaleCb?.focus(); return; }
+      const count = guests ? Number(guests.value || 1) : 1;
       const lines = [GREETING, `Vorrei inviare l'acconto con ricarica telefonica - gestore Very.`, `Numero struttura Very: ${PAY_PHONE_VERY}`, `Causale: ${CAUSALE}`, `Totale preventivo: ${euros(lastBaseTotalCents/100)}`, `Acconto 20% · sconto 20% - importo scelto: ${euros(acconto/100)}`, `Saldo versato: ${euros(Math.max(0, lastBaseTotalCents - acconto)/100)}`, `Nome e Cognome: ${name ? (name.value.trim() || (val(clientFirst) + ' ' + val(clientLast)).trim() || '-') : '-'}`];
       if(checkin && checkin.value) lines.push(`Check-in: ${fmtDate(checkin.value)}`);
       if(checkout && checkout.value) lines.push(`Check-out: ${fmtDate(checkout.value)}`);
       lines.push(`Numero notti (check-in / check-out): ${lastNights}`);
+      lines.push(`Soggiorno: ${lastNights} · Ospiti: ${count}`);
       lines.push('Dopo la ricarica invio screenshot / codice ricarica. Potete confermare? Grazie!');
       const href = `https://wa.me/${PAY_WHATSAPP}?text=${encodeURIComponent(lines.join('\n'))}`;
       window.open(href, '_blank', 'noopener,noreferrer');
@@ -919,11 +996,11 @@
     sec.querySelector('#pay-confirm-copy')?.addEventListener('click', async ()=>{
       const msgEl = sec.querySelector('#pay-topup-msg');
       const preview = sec.querySelector('#pay-confirm-preview');
-      const deductCb = document.getElementById('owner-deduct-recharge');
-      if(deductCb && !deductCb.checked){ deductCb.checked = true; update(); }
+      // NON forzare la spunta: rispetta la scelta del gestore in Il tuo soggiorno
+      update();
       const msg = buildConfirmMessage();
       if(preview) preview.textContent = msg;
-      try{ await navigator.clipboard.writeText(msg); if(msgEl){ msgEl.style.color='#0a7a2f'; msgEl.textContent='Messaggio di conferma copiato. Incollalo su WhatsApp al cliente.'; } }catch(_){ if(msgEl) msgEl.textContent='Copia manuale dal riquadro sotto.'; }
+      try{ await navigator.clipboard.writeText(msg); if(msgEl){ msgEl.style.color='#0a7a2f'; msgEl.textContent = isOwnerDeductChecked() ? 'Conferma copiata con detrazione ricarica.' : 'Conferma copiata SENZA detrazione (spunta non attiva).'; } }catch(_){ if(msgEl) msgEl.textContent='Copia manuale dal riquadro sotto.'; }
       const href = `https://wa.me/${PAY_WHATSAPP}?text=${encodeURIComponent(msg)}`;
       window.open(href, '_blank', 'noopener,noreferrer');
     });
@@ -934,8 +1011,10 @@
   injectOwnerDeduct();
   injectNightsSelect();
   stripACForSingola();
-  setTimeout(()=>{ injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); update(); }, 500);
-  setTimeout(()=>{ renameGalleryTo05(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); }, 1500);
+  fixTopBlueBand();
+  removePaymentConditions();
+  setTimeout(()=>{ injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); fixTopBlueBand(); removePaymentConditions(); update(); }, 500);
+  setTimeout(()=>{ renameGalleryTo05(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); fixTopBlueBand(); removePaymentConditions(); }, 1500);
 
   update();
 })();
