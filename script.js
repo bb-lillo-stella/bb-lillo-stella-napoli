@@ -56,14 +56,27 @@
   const CAUSALE = 'rimborso spese amministrazione';
   const PAY_UNLOCK_CODE = '1234';
   const PAY_UNLOCK_MINUTES = 30;
-  // ===== NESSUN SALUTO INIZIALE NELLA CONFERMA RICARICA =====
   function stripGreetingForConfirm(msg){
     if(!msg) return msg;
-    // Solo per la conferma ricarica: togli la riga iniziale Buongiorno...
     if(!/Importo ricaricato ricevuto|Conferma:\s*abbiamo ricevuto la ricarica/i.test(msg)) return msg;
     let out = msg.replace(new RegExp('^\\s*' + GREETING.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\n?', 'i'), '');
     out = out.replace(/^\s*Buongiorno\.[^\n]*\n?/i, '');
     return out;
+  }
+  // ===== ELIMINA SOLO "Detrazione ricarica ricevuta" DALLA BANDA SCURA =====
+  function removeDeductRowFromDarkBand(){
+    const row = document.getElementById('deduct-recharge-row');
+    if(row) row.remove();
+    // Sicurezza: elimina qualsiasi riga con quella didascalia dentro la banda scura / Il tuo soggiorno
+    document.querySelectorAll('div, li, p, span').forEach(el=>{
+      if(/^\s*Detrazione ricarica ricevuta\s*/i.test(el.textContent || '') && el.children.length <= 2){
+        const inStay = el.closest('form') || el.textContent.length < 80;
+        if(inStay && /Detrazione ricarica ricevuta/i.test(el.textContent || '')){
+          // Rimuovi solo se è la riga della detrazione, non il messaggio di conferma
+          if(!/Conferma:|Totale preventivo base/i.test(el.textContent || '')) el.remove();
+        }
+      }
+    });
   }
   function fixTopBlueBand(){
     const OLD_RE = /Prenota diretto\s*✦\s*Senza commissioni\s*✦\s*Napoli/i;
@@ -231,7 +244,6 @@
   }
   function fixGreeting(msg){
     if(!msg) return msg;
-    // Mai aggiungere / mantenere il saluto nella conferma ricarica
     if(/Importo ricaricato ricevuto|Conferma:\s*abbiamo ricevuto la ricarica/i.test(msg)) return stripGreetingForConfirm(msg);
     let out = msg;
     out = out.replace(/^\s*Ciao![^\n]*(\n|$)/i, GREETING + '\n');
@@ -508,6 +520,8 @@
   function update() {
     if(!form) return {};
     syncWelcomeFromArrival();
+    // NON ricreare mai la riga Detrazione nella banda scura
+    removeDeductRowFromDarkBand();
     const today = dateString(new Date());
     if(checkin) checkin.min = today;
     if(checkout) checkout.min = nextDay(checkin.value && checkin.value >= today ? checkin.value : today);
@@ -557,24 +571,8 @@
     if (document.getElementById('welcome-total')) text('welcome-total',euros(welcomeCents/100));
     if (document.getElementById('transfer-total')) text('transfer-total',euros(transferCents/100));
     text('discount-total',`−${euros(discountCents/100)}`);text('grand-total',euros(totalCents/100));
-    let deductRow = document.getElementById('deduct-recharge-row');
-    if(!deductRow && document.getElementById('grand-total')){
-      const gt = document.getElementById('grand-total');
-      deductRow = document.createElement('div');
-      deductRow.id = 'deduct-recharge-row';
-      deductRow.style.display = 'flex';
-      deductRow.style.justifyContent = 'space-between';
-      deductRow.style.fontSize = '.85em';
-      deductRow.innerHTML = `<span>Detrazione ricarica ricevuta</span><b id="deduct-recharge-total">—</b>`;
-      const black = findBlackArea();
-      if(black) black.appendChild(deductRow);
-      else gt.parentElement?.insertBefore(deductRow, gt.parentElement.lastChild);
-    }
-    if(deductRow){
-      deductRow.hidden = !valid || !isOwnerDeductChecked();
-      const dt = document.getElementById('deduct-recharge-total');
-      if(dt) dt.textContent = `−${euros(accontoForDeduct/100)}`;
-    }
+    // Niente riga "Detrazione ricarica ricevuta" nella banda scura - solo Totale
+    removeDeductRowFromDarkBand();
     text('deposit-summary',valid&&payment.value==='deposit'?t("Acconto indicativo: {deposit}. Saldo all'arrivo: {balance}, tassa inclusa.",{deposit:euros(depositCents/100),balance:euros((totalCents-depositCents)/100)}):'');
     if(error){ error.hidden=!invalid; error.textContent=invalid?t('Le date non sono valide. Il check-in non può essere nel passato e il check-out deve essere dopo il check-in.'):''; }
     const hasName = hasClientName();
@@ -794,6 +792,7 @@
       #owner-deduct-wrap{display:flex !important;gap:10px !important;align-items:flex-start !important;margin:12px 0 !important;cursor:pointer !important;font-weight:600 !important;line-height:1.4 !important;background:transparent !important;color:inherit !important;border:none !important;padding:0 !important}
       #owner-deduct-wrap span{font-weight:600 !important;line-height:1.4 !important;color:inherit !important}
       #owner-deduct-wrap input{width:20px !important;height:20px !important;flex-shrink:0 !important;margin-top:2px !important;accent-color:#000 !important}
+      #deduct-recharge-row{display:none !important}
     `;
     document.head.appendChild(s);
   }
@@ -829,7 +828,6 @@
     const count = guests ? Number(guests.value || 1) : 1;
     const deducted = isOwnerDeductChecked();
     const lines = [];
-    // NESSUN saluto iniziale qui - parte da Nome
     lines.push(`Nome: ${val(clientFirst)}`);
     lines.push(`Cognome: ${val(clientLast)}`);
     if(checkin && checkin.value) lines.push(`Check-in: ${fmtDate(checkin.value)} · Orario di arrivo: ${b.arrivalTime || '14:00'}`);
@@ -1014,7 +1012,8 @@
   stripACForSingola();
   fixTopBlueBand();
   removePaymentConditions();
-  setTimeout(()=>{ injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); fixTopBlueBand(); removePaymentConditions(); update(); }, 500);
-  setTimeout(()=>{ renameGalleryTo05(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); fixTopBlueBand(); removePaymentConditions(); }, 1500);
+  removeDeductRowFromDarkBand();
+  setTimeout(()=>{ injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); update(); }, 500);
+  setTimeout(()=>{ renameGalleryTo05(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); }, 1500);
   update();
 })();
