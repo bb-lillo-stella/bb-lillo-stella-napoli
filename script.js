@@ -4,6 +4,7 @@
   const checkin = document.querySelector('#checkin');
   const checkout = document.querySelector('#checkout');
   const arrival = document.querySelector('#arrival-time');
+  const arrivalNote = document.querySelector('#arrival-note');
   const room = document.querySelector('#room');
   const guests = document.querySelector('#guests');
   const payment = document.querySelector('#payment');
@@ -26,7 +27,7 @@
   const t = (key, values) => window.siteI18n.t(key, values);
   const rooms = {matrimoniale:{name:'Camera Rossa Matrimoniale n. 3',price:40,max:3},singola:{name:'Camera uso misto Matrimoniale Single n. 2',price:30,max:3},balcone:{name:'Camera Matrimoniale armadio rosso e balcone n. 1',price:35,max:3}};
   const paymentNames = {full:'Carta o bonifico · prezzo pieno',cash:"Contanti all'ingresso · sconto 15%",deposit:'Acconto 20% e saldo in contanti · sconto 20%'};
-  const welcomeNames = {none:'Accoglienza 12:00 - 19:00',outside:'Prima delle 12:00 e dopo le 19:00 · + 5,00€ una tantum',night:'Orario notturno dopo le 21:00 · + 10,00€ una tantum'};
+  const welcomeNames = {none:'Accoglienza 12:00 - 19:00',outside:'Dalle 9:00 alle 12:00 e dalle 19:00 alle 21:00 · + 5,00€ una tantum',night:'Orario notturno dalle 21:00 alle 9:00 · + 10,00€ una tantum'};
   const dateString = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   const nextDay = s => {const d = new Date(`${s}T12:00:00`);d.setDate(d.getDate()+1);return dateString(d);};
   const euros = n => new Intl.NumberFormat(window.siteI18n.locale,{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(n);
@@ -34,13 +35,17 @@
   const text = (id,value) => {document.getElementById(id).textContent=value;};
   const val = el => el ? el.value.trim() : '';
   function hasClientName(){ return !!(clientFirst && clientLast && val(clientFirst) && val(clientLast)); }
-  // Orario di arrivo -> Accoglienza fuori orario, in automatico
   function syncWelcomeFromArrival(){
     if(!arrival || !welcome) return;
     const time = arrival.value || '14:00';
-    if(time >= '21:00') welcome.value = 'night';
+    if(time >= '21:00' || time < '09:00') welcome.value = 'night';
     else if(time < '12:00' || time >= '19:00') welcome.value = 'outside';
     else welcome.value = 'none';
+    if(arrivalNote){
+      if(time < '09:00') arrivalNote.textContent = `Orario ${time} - si riferisce alla notte tra la data reale di check-in selezionata ed il giorno dopo di arrivo risultante da calendario.`;
+      else if(time >= '21:00') arrivalNote.textContent = `Orario ${time} - si riferisce alla sera della data di check-in selezionata.`;
+      else arrivalNote.textContent = `Orario ${time} - si riferisce alla data di check-in selezionata.`;
+    }
   }
   function easterSunday(year){
     const a = year % 19, b = Math.floor(year / 100), c = year % 100;
@@ -75,6 +80,7 @@
   }
   let requestOpened = false;
   function update() {
+    syncWelcomeFromArrival();
     const today = dateString(new Date());
     checkin.min = today;
     checkout.min = nextDay(checkin.value && checkin.value >= today ? checkin.value : today);
@@ -129,7 +135,7 @@
   }
   function resetRequest() {requestOpened=false;status.textContent='';update();}
   checkin.addEventListener('change',()=>{if(checkin.value&&(!checkout.value||checkout.value<=checkin.value))checkout.value=nextDay(checkin.value);update();});
-  if(arrival) arrival.addEventListener('change',()=>{syncWelcomeFromArrival();resetRequest();});
+  if(arrival) arrival.addEventListener('change',()=>{resetRequest();});
   form.addEventListener('input',resetRequest);
   form.addEventListener('change',resetRequest);
   document.querySelectorAll('#client-notes input, #client-notes select').forEach(el=>el.addEventListener('input',resetRequest));
@@ -169,6 +175,5 @@
     const link=document.createElement('a');link.href=href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=t('Apri WhatsApp');
     status.append(document.createTextNode(' '+t('Se WhatsApp non si apre, usa questo link.')+' '),link);
   });
-  syncWelcomeFromArrival();
   update();
 })();
