@@ -3,6 +3,7 @@
   const form = document.querySelector('#booking-form');
   const checkin = document.querySelector('#checkin');
   const checkout = document.querySelector('#checkout');
+  const arrival = document.querySelector('#arrival-time');
   const room = document.querySelector('#room');
   const guests = document.querySelector('#guests');
   const payment = document.querySelector('#payment');
@@ -33,6 +34,14 @@
   const text = (id,value) => {document.getElementById(id).textContent=value;};
   const val = el => el ? el.value.trim() : '';
   function hasClientName(){ return !!(clientFirst && clientLast && val(clientFirst) && val(clientLast)); }
+  // Orario di arrivo -> Accoglienza fuori orario, in automatico
+  function syncWelcomeFromArrival(){
+    if(!arrival || !welcome) return;
+    const time = arrival.value || '14:00';
+    if(time >= '21:00') welcome.value = 'night';
+    else if(time < '12:00' || time >= '19:00') welcome.value = 'outside';
+    else welcome.value = 'none';
+  }
   function easterSunday(year){
     const a = year % 19, b = Math.floor(year / 100), c = year % 100;
     const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
@@ -110,20 +119,19 @@
     text('deposit-summary',valid&&payment.value==='deposit'?t("Acconto indicativo: {deposit}. Saldo all'arrivo: {balance}, tassa inclusa.",{deposit:euros(depositCents/100),balance:euros((totalCents-depositCents)/100)}):'');
     error.hidden=!invalid;
     error.textContent=invalid?t('Le date non sono valide. Il check-in non può essere nel passato e il check-out deve essere dopo il check-in.'):'';
-    // Nome e Cognome pregiudiziali al preventivo
     const hasName = hasClientName();
     if(clientError) clientError.hidden = hasName;
     checkin.setCustomValidity(checkin.value?'':t('Seleziona entrambe le date per continuare.'));
     checkout.setCustomValidity(checkout.value?'':t('Seleziona entrambe le date per continuare.'));
     send.disabled=!valid || !hasName;
     if(requestOpened) text('booking-status',t('Richiesta aperta su WhatsApp. Invia il messaggio e attendi la conferma della struttura.'));
-    return {r,count,nights,roomCents,extraCents,taxCents,transferCents,holidayCents,holidayNights,welcomeCents,discountCents,totalCents,depositCents,valid,hasName};
+    return {r,count,nights,roomCents,extraCents,taxCents,transferCents,holidayCents,holidayNights,welcomeCents,discountCents,totalCents,depositCents,valid,hasName,arrivalTime: arrival ? arrival.value : '14:00'};
   }
   function resetRequest() {requestOpened=false;status.textContent='';update();}
   checkin.addEventListener('change',()=>{if(checkin.value&&(!checkout.value||checkout.value<=checkin.value))checkout.value=nextDay(checkin.value);update();});
+  if(arrival) arrival.addEventListener('change',()=>{syncWelcomeFromArrival();resetRequest();});
   form.addEventListener('input',resetRequest);
   form.addEventListener('change',resetRequest);
-  // NOTE cliente sono fuori dal form, ma aggiornano lo stesso il preventivo
   document.querySelectorAll('#client-notes input, #client-notes select').forEach(el=>el.addEventListener('input',resetRequest));
   document.querySelectorAll('#client-notes input, #client-notes select').forEach(el=>el.addEventListener('change',resetRequest));
   document.querySelectorAll('.choose-room').forEach(link=>link.addEventListener('click',()=>{room.value=link.dataset.room;resetRequest();}));
@@ -137,7 +145,7 @@
       return;
     }
     if(!b.valid||!form.reportValidity())return;
-    const lines=[t('Ciao! Vorrei richiedere disponibilità al B&B Lillo - Stella.'),`${t('Camera')}: ${t(b.r.name)}`,`${t('Check-in')}: ${fmtDate(checkin.value)} · 11:00`,`${t('Check-in')}: ${fmtDate(checkin.value)} · dalle 12:00 alle 19:00`,`${t('Check-out')}: ${fmtDate(checkout.value)} · entro le 10:30`,t('Soggiorno: {n} · Ospiti: {g}',{n:b.nights,g:b.count}),`${t('Camera')}: ${euros(b.roomCents/100)}`];
+    const lines=[t('Ciao! Vorrei richiedere disponibilità al B&B Lillo - Stella.'),`${t('Camera')}: ${t(b.r.name)}`,`${t('Check-in')}: ${fmtDate(checkin.value)} · ${t('Orario di arrivo')}: ${b.arrivalTime}`,`${t('Check-out')}: ${fmtDate(checkout.value)} · entro le 10:30`,t('Soggiorno: {n} · Ospiti: {g}',{n:b.nights,g:b.count}),`${t('Camera')}: ${euros(b.roomCents/100)}`];
     if(b.extraCents)lines.push(`${t('Supplemento terzo ospite')}: ${euros(b.extraCents/100)}`);
     if(b.discountCents)lines.push(`${t('Sconto')}: −${euros(b.discountCents/100)}`);
     if(b.holidayCents)lines.push(`${t('Supplemento festività')}: ${euros(b.holidayCents/100)} (${b.holidayNights} × ${euros(5)})`);
@@ -147,7 +155,6 @@
     lines.push(`${t('Totale')}: ${euros(b.totalCents/100)}`,`${t('Modalità di pagamento')}: ${t(paymentNames[payment.value])}`);
     if(payment.value==='deposit')lines.push(t("Acconto indicativo: {deposit}. Saldo all'arrivo: {balance}, tassa inclusa.",{deposit:euros(b.depositCents/100),balance:euros((b.totalCents-b.depositCents)/100)}));
     lines.push(t('Gli sconti si applicano al soggiorno e al supplemento terzo ospite; la tassa di soggiorno resta separata. L\'acconto indicativo è il 20% del soggiorno scontato. Modalità di versamento e importi da confermare con la struttura.'));
-    // NOTE cliente
     lines.push('', '--- PRENOTA diretto - NOTE cliente ---', `Nome: ${val(clientFirst)}`, `Cognome: ${val(clientLast)}`);
     if(val(clientNat)) lines.push(`Nazionalità: ${val(clientNat)}`);
     if(val(clientCity)) lines.push(`a) Città di residenza: ${val(clientCity)}`);
@@ -162,5 +169,6 @@
     const link=document.createElement('a');link.href=href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=t('Apri WhatsApp');
     status.append(document.createTextNode(' '+t('Se WhatsApp non si apre, usa questo link.')+' '),link);
   });
+  syncWelcomeFromArrival();
   update();
 })();
