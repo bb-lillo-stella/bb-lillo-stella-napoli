@@ -49,10 +49,41 @@
   function fixGreeting(msg){
     if(!msg) return msg;
     let out = msg;
-    // Rimuove qualsiasi inizio con Ciao! e lo sostituisce con Buongiorno.
     out = out.replace(/^\s*Ciao![^\n]*(\n|$)/i, GREETING + '\n');
     out = out.replace(/^\s*Ciao!/i, GREETING);
     return out;
+  }
+  // Trova Nome/Cognome anche nel modulo USE-DAY (ID diversi)
+  function findNameFields(scope){
+    if(!scope) scope = document;
+    let first = scope.querySelector('#use-day-firstname, #useday-firstname, [name*="use-day-first"], [name*="firstname"], [name*="nome"], [id*="firstname"], [id*="first-name"]');
+    let last = scope.querySelector('#use-day-lastname, #useday-lastname, [name*="use-day-last"], [name*="lastname"], [name*="cognome"], [id*="lastname"], [id*="last-name"]');
+    if(!first || !last){
+      const inputs = Array.from(scope.querySelectorAll('input[type="text"], input:not([type])'));
+      for(const inp of inputs){
+        const hay = ((inp.placeholder||'') + ' ' + (inp.name||'') + ' ' + (inp.id||'') + ' ' + ((inp.closest('label')?.textContent||'') + ' ' + (document.querySelector(`label[for="${inp.id}"]`)?.textContent||''))).toLowerCase();
+        if(!first && (hay.includes('nome') && !hay.includes('cognome'))) first = inp;
+        if(!last && hay.includes('cognome')) last = inp;
+      }
+    }
+    if(!first) first = clientFirst;
+    if(!last) last = clientLast;
+    return {first, last};
+  }
+  function injectNameIntoMessage(msg){
+    if(!msg) return msg;
+    if(/Nome:/i.test(msg)) return msg;
+    const {first, last} = findNameFields(document);
+    const fn = val(first), ln = val(last);
+    if(!fn && !ln) return msg;
+    const lines = msg.split('\n');
+    // Inserisce Nome/Cognome subito dopo la prima riga (saluto)
+    const insertAt = lines.length ? 1 : 0;
+    const toAdd = [];
+    if(fn) toAdd.push(`Nome: ${fn}`);
+    if(ln) toAdd.push(`Cognome: ${ln}`);
+    lines.splice(insertAt, 0, ...toAdd);
+    return lines.join('\n');
   }
   function fixWaUrl(url){
     try{
@@ -62,13 +93,13 @@
       if(!raw) return url;
       let decoded = raw;
       try{ decoded = decodeURIComponent(raw); }catch(_){}
-      if(!/^Ciao!/i.test(decoded.trim()) && !decoded.includes('Ciao! Vorrei')) return url;
-      const fixed = fixGreeting(decoded);
+      let fixed = fixGreeting(decoded);
+      fixed = injectNameIntoMessage(fixed);
+      if(fixed === decoded) return url;
       u.searchParams.set('text', fixed);
       return u.toString();
     }catch(_){ return url; }
   }
-  // Intercetta TUTTE le aperture WhatsApp: window.open, location.href, click su link
   if(!window.__waGreetingPatched){
     window.__waGreetingPatched = true;
     const origOpen = window.open.bind(window);
@@ -197,7 +228,7 @@
       return;
     }
     if(!b.valid||!form.reportValidity())return;
-    const lines=[GREETING,`${t('Camera')}: ${t(b.r.name)}`,`${t('Check-in')}: ${fmtDate(checkin.value)} · ${t('Orario di arrivo')}: ${b.arrivalTime}`,`${t('Check-out')}: ${fmtDate(checkout.value)} · entro le 10:30`,t('Soggiorno: {n} · Ospiti: {g}',{n:b.nights,g:b.count}),`${t('Camera')}: ${euros(b.roomCents/100)}`];
+    const lines=[GREETING,`Nome: ${val(clientFirst)}`,`Cognome: ${val(clientLast)}`,`${t('Camera')}: ${t(b.r.name)}`,`${t('Check-in')}: ${fmtDate(checkin.value)} · ${t('Orario di arrivo')}: ${b.arrivalTime}`,`${t('Check-out')}: ${fmtDate(checkout.value)} · entro le 10:30`,t('Soggiorno: {n} · Ospiti: {g}',{n:b.nights,g:b.count}),`${t('Camera')}: ${euros(b.roomCents/100)}`];
     if(b.extraCents)lines.push(`${t('Supplemento terzo ospite')}: ${euros(b.extraCents/100)}`);
     if(b.discountCents)lines.push(`${t('Sconto')}: −${euros(b.discountCents/100)}`);
     if(b.holidayCents)lines.push(`${t('Supplemento festività')}: ${euros(b.holidayCents/100)} (${b.holidayNights} × ${euros(5)})`);
@@ -223,36 +254,15 @@
   });
 
   // ============ PREVENTIVO USE-DAY - BLOCCO UNIVERSALE ============
-  // Trova la sezione USE-DAY anche se gli ID sono diversi: cerca per testo USE-DAY
   function findUseDayScope(){
     const all = Array.from(document.querySelectorAll('section, div, form, article'));
     for(const el of all){
       const txt = (el.textContent || '').toUpperCase();
       if(txt.includes('USE-DAY') || txt.includes('USE DAY') || txt.includes('USEDAY')){
-        // Prendi il contenitore più piccolo che contiene USE-DAY + un bottone
         if(el.querySelector('button, input[type="submit"], a')) return el;
       }
     }
     return document.querySelector('#use-day-form, #useday-form, form[data-use-day]');
-  }
-  function findNameFields(scope){
-    if(!scope) scope = document;
-    // 1) per ID / name
-    let first = scope.querySelector('#use-day-firstname, #useday-firstname, [name*="use-day-first"], [name*="firstname"], [name*="nome"], [id*="firstname"], [id*="first-name"]');
-    let last = scope.querySelector('#use-day-lastname, #useday-lastname, [name*="use-day-last"], [name*="lastname"], [name*="cognome"], [id*="lastname"], [id*="last-name"]');
-    // 2) per placeholder / label
-    if(!first || !last){
-      const inputs = Array.from(scope.querySelectorAll('input[type="text"], input:not([type])'));
-      for(const inp of inputs){
-        const hay = ((inp.placeholder||'') + ' ' + (inp.name||'') + ' ' + (inp.id||'') + ' ' + ((inp.closest('label')?.textContent||'') + ' ' + (document.querySelector(`label[for="${inp.id}"]`)?.textContent||''))).toLowerCase();
-        if(!first && (hay.includes('nome') && !hay.includes('cognome'))) first = inp;
-        if(!last && hay.includes('cognome')) last = inp;
-      }
-    }
-    // 3) fallback: campi principali
-    if(!first) first = clientFirst;
-    if(!last) last = clientLast;
-    return {first, last};
   }
   function blockUseDayIfNoName(e){
     const target = e.target;
@@ -262,11 +272,9 @@
     const inUseDay = (scope && scope.contains(target)) || (btn && /use-day|useday|use day/i.test(btn.textContent + ' ' + btn.id + ' ' + btn.className)) || (formEl && /use-day|useday/i.test(formEl.id + ' ' + formEl.className));
     if(!inUseDay) return false;
     const {first, last} = findNameFields(scope);
-    // Rendi obbligatori
     if(first) first.required = true;
     if(last) last.required = true;
     if(first && last && val(first) && val(last)) return false;
-    // Blocca tutto: submit, click, apertura WhatsApp
     e.preventDefault();
     e.stopPropagation();
     if(e.stopImmediatePropagation) e.stopImmediatePropagation();
@@ -276,7 +284,6 @@
       missing.reportValidity && missing.reportValidity();
       missing.style.outline = '2px solid #c00';
       setTimeout(()=>{ missing.style.outline=''; }, 2000);
-      // Messaggio di errore visibile vicino al pulsante
       let err = scope ? scope.querySelector('[data-use-day-error]') : null;
       if(!err && scope){
         err = document.createElement('p');
@@ -290,10 +297,8 @@
     }
     return true;
   }
-  // Capture = gira PRIMA di tutti gli altri handler, quindi blocca davvero il pulsante
   document.addEventListener('click', blockUseDayIfNoName, true);
   document.addEventListener('submit', blockUseDayIfNoName, true);
-  // Aggiorna required anche quando scrivi
   document.addEventListener('input', ()=>{
     const scope = findUseDayScope();
     if(!scope) return;
