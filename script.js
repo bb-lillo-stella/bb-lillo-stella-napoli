@@ -56,6 +56,15 @@
   const CAUSALE = 'rimborso spese amministrazione';
   const PAY_UNLOCK_CODE = '1234';
   const PAY_UNLOCK_MINUTES = 30;
+  // ===== NESSUN SALUTO INIZIALE NELLA CONFERMA RICARICA =====
+  function stripGreetingForConfirm(msg){
+    if(!msg) return msg;
+    // Solo per la conferma ricarica: togli la riga iniziale Buongiorno...
+    if(!/Importo ricaricato ricevuto|Conferma:\s*abbiamo ricevuto la ricarica/i.test(msg)) return msg;
+    let out = msg.replace(new RegExp('^\\s*' + GREETING.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\n?', 'i'), '');
+    out = out.replace(/^\s*Buongiorno\.[^\n]*\n?/i, '');
+    return out;
+  }
   function fixTopBlueBand(){
     const OLD_RE = /Prenota diretto\s*✦\s*Senza commissioni\s*✦\s*Napoli/i;
     const NEW_TEXT = '✦ Prenota diretto e Senza commissioni a Napoli centro (piazza Carlo 3°) ✦';
@@ -222,6 +231,8 @@
   }
   function fixGreeting(msg){
     if(!msg) return msg;
+    // Mai aggiungere / mantenere il saluto nella conferma ricarica
+    if(/Importo ricaricato ricevuto|Conferma:\s*abbiamo ricevuto la ricarica/i.test(msg)) return stripGreetingForConfirm(msg);
     let out = msg;
     out = out.replace(/^\s*Ciao![^\n]*(\n|$)/i, GREETING + '\n');
     out = out.replace(/^\s*Ciao!/i, GREETING);
@@ -274,8 +285,10 @@
       let decoded = raw;
       try{ decoded = decodeURIComponent(raw); }catch(_){}
       let fixed = fixGreeting(decoded);
+      fixed = stripGreetingForConfirm(fixed);
       fixed = injectNameIntoMessage(fixed);
       fixed = injectAdultIntoMessage(fixed);
+      fixed = stripGreetingForConfirm(fixed);
       if(!/Numero notti/i.test(fixed) && lastNights){
         const lines = fixed.split('\n');
         const idx = lines.findIndex(l=>/Orario di arrivo|Check-in/i.test(l));
@@ -291,6 +304,7 @@
         else lines.splice(2, 0, sogg);
         fixed = lines.join('\n');
       }
+      fixed = stripGreetingForConfirm(fixed);
       if(fixed === decoded) return url;
       u.searchParams.set('text', fixed);
       return u.toString();
@@ -389,9 +403,6 @@
     const deductLabel = document.getElementById('owner-deduct-label-text');
     if(deductLabel) deductLabel.textContent = `solo struttura - detrai ricarica −${euros(acconto/100)}`;
   }
-  // ===== SPUNTA "SOLO STRUTTURA" = STESSA FORMATTAZIONE USE-DAY MAGGIORENNI =====
-  // Copia esatta dello stile di #use-day-adult: label flex gap 10px, margin 12px 0,
-  // font-weight 600, line-height 1.4, checkbox 20x20, accent-color #000, testo nero
   function findStayContainer(){
     const heads = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,p,span,div,legend'));
     for(const h of heads){
@@ -424,7 +435,6 @@
     return findStayContainer();
   }
   function styleLikeUseDayAdult(wrap, cb, txt){
-    // Stessa formattazione / posizione / colore della spunta maggiore età USE-DAY
     wrap.setAttribute('data-owner-deduct-wrap','');
     wrap.style.display = 'flex';
     wrap.style.gap = '10px';
@@ -456,12 +466,10 @@
       const cb = existing;
       const txt = wrap ? wrap.querySelector('span') : null;
       if(wrap && cb && txt) styleLikeUseDayAdult(wrap, cb, txt);
-      // Se è finita dentro l'area nera, spostala fuori, subito dopo Il tuo soggiorno, come USE-DAY
       const black = findBlackArea();
       const stay = findStayContainer();
       const inBlack = black && wrap && black.contains(wrap);
       if(inBlack && stay){
-        // Mettila subito dopo il contenitore Il tuo soggiorno / prima del bottone invio
         const target = send || stay;
         if(target && target.parentElement) target.parentElement.insertBefore(wrap, target);
         else stay.after(wrap);
@@ -485,7 +493,6 @@
     wrap.appendChild(cb);
     wrap.appendChild(txt);
     styleLikeUseDayAdult(wrap, cb, txt);
-    // Posizione come USE-DAY: subito dopo Il tuo soggiorno, prima del bottone invio
     if(send && send.parentElement) send.parentElement.insertBefore(wrap, send);
     else if(stay) stay.after(wrap);
     else if(grand) grand.parentElement.appendChild(wrap);
@@ -822,6 +829,7 @@
     const count = guests ? Number(guests.value || 1) : 1;
     const deducted = isOwnerDeductChecked();
     const lines = [];
+    // NESSUN saluto iniziale qui - parte da Nome
     lines.push(`Nome: ${val(clientFirst)}`);
     lines.push(`Cognome: ${val(clientLast)}`);
     if(checkin && checkin.value) lines.push(`Check-in: ${fmtDate(checkin.value)} · Orario di arrivo: ${b.arrivalTime || '14:00'}`);
@@ -838,7 +846,7 @@
     lines.push(`Saldo da versare in contanti in struttura: ${euros(lastTotalCents/100)}`);
     lines.push('');
     lines.push('Conferma: abbiamo ricevuto la ricarica. Ci reinvii su whatsapp il preventivo aggiornato con la detrazione dell’importo ricaricato come sopra. Grazie!');
-    return lines.join('\n');
+    return stripGreetingForConfirm(lines.join('\n'));
   }
   function injectPaymentSection(){
     const old = document.querySelector('#payment-section-04');
@@ -991,7 +999,7 @@
       const msgEl = sec.querySelector('#pay-topup-msg');
       const preview = sec.querySelector('#pay-confirm-preview');
       update();
-      const msg = buildConfirmMessage();
+      const msg = stripGreetingForConfirm(buildConfirmMessage());
       if(preview) preview.textContent = msg;
       try{ await navigator.clipboard.writeText(msg); if(msgEl){ msgEl.style.color='#0a7a2f'; msgEl.textContent = isOwnerDeductChecked() ? 'Conferma copiata con detrazione ricarica.' : 'Conferma copiata SENZA detrazione (spunta non attiva).'; } }catch(_){ if(msgEl) msgEl.textContent='Copia manuale dal riquadro sotto.'; }
       const href = `https://wa.me/${PAY_WHATSAPP}?text=${encodeURIComponent(msg)}`;
