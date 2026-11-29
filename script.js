@@ -48,16 +48,18 @@
   const GREETING = 'Buongiorno. Vorrei richiedere disponibilità al B&B Lillo - Stella per soggiornare.';
   const ADULT_TEXT = 'dichiaro di essere maggiore di anni 18, e di accompagnarmi a persona maggiore di anni 18. Presenteremo i documenti comprovanti originali in visione al momento dell\'ingresso nella struttura';
   const ADULT_LABEL = 'SOLO PER MAGGIORENNI DI ANNI 18';
-  // === IBAN STRUTTURA - CAMBIA SOLO QUI ===
   const PAY_IBAN = 'IT00 X000 0000 0000 0000 0000 000';
   const PAY_HOLDER = 'B&B Lillo - Stella';
   const PAY_BANK = '';
   const PAY_PHONE_VERY = '+39 339 666 3166';
   const PAY_WHATSAPP = '393396663166';
   const CAUSALE = 'rimborso spese amministrazione';
-  // Codice per sbloccare IBAN (solo struttura). Cambialo con un tuo codice.
   const PAY_UNLOCK_CODE = '1234';
   const PAY_UNLOCK_MINUTES = 30;
+  function isCausaleChecked(){
+    const cb = document.getElementById('pay-causale-check');
+    return !!(cb && cb.checked);
+  }
   function isIbanUnlocked(){
     try{
       const until = Number(sessionStorage.getItem('pay-iban-until') || '0');
@@ -70,9 +72,17 @@
     }catch(_){}
     return false;
   }
-  function ibanDisplay(){ return isIbanUnlocked() ? PAY_IBAN : '•••• •••• •••• •••• •••• ••••'; }
-  let lastTotalCents = 0, lastDepositCents = 0;
+  // IBAN visibile SOLO se sbloccato E causale spuntata. Se togli la spunta, mai visibile.
+  function ibanDisplay(){
+    if(!isCausaleChecked()) return '•••• •••• •••• •••• •••• ••••';
+    return isIbanUnlocked() ? PAY_IBAN : '•••• •••• •••• •••• •••• ••••';
+  }
+  let lastTotalCents = 0, lastDepositCents = 0, lastBaseTotalCents = 0;
   let topupChosenCents = null;
+  function isOwnerDeductChecked(){
+    const cb = document.getElementById('owner-deduct-recharge');
+    return !!(cb && cb.checked);
+  }
   function fixGreeting(msg){
     if(!msg) return msg;
     let out = msg;
@@ -209,17 +219,55 @@
       if(payment.value === 'full'){ cb.checked = true; }
       cb.required = true;
     }
-    // Nome/Cognome ricarica = NOTE cliente
     const topupName = document.getElementById('pay-topup-name');
     if(topupName && clientFirst && clientLast){
       const full = [val(clientFirst), val(clientLast)].filter(Boolean).join(' ');
       if(full) topupName.value = full;
     }
-    // IBAN visibile / nascosto
     const ibanEl = document.getElementById('pay-iban-text');
     if(ibanEl) ibanEl.textContent = ibanDisplay();
     const unlockBtn = document.getElementById('pay-unlock-iban');
-    if(unlockBtn) unlockBtn.textContent = isIbanUnlocked() ? 'IBAN sbloccato per 30 min' : 'Sblocca IBAN (solo struttura)';
+    if(unlockBtn) unlockBtn.textContent = (isIbanUnlocked() && isCausaleChecked()) ? 'IBAN sbloccato per 30 min' : 'Sblocca IBAN (solo struttura)';
+    const deductInfo = document.getElementById('owner-deduct-info');
+    if(deductInfo){
+      deductInfo.textContent = isOwnerDeductChecked()
+        ? `Detrazione attiva: Totale base ${euros(lastBaseTotalCents/100)} − ricarica ${euros(acconto/100)} = Totale aggiornato ${euros(total/100)}`
+        : `Totale base ${euros(lastBaseTotalCents/100)}. Spunta la casella solo struttura per detrarre la ricarica.`;
+    }
+  }
+  function injectOwnerDeduct(){
+    if(document.getElementById('owner-deduct-recharge')) return;
+    const grand = document.getElementById('grand-total');
+    if(!grand) return;
+    const container = grand.closest('div, li, p, section') || grand.parentElement;
+    if(!container) return;
+    const wrap = document.createElement('label');
+    wrap.style.display = 'flex';
+    wrap.style.gap = '8px';
+    wrap.style.alignItems = 'flex-start';
+    wrap.style.marginTop = '8px';
+    wrap.style.fontSize = '.9em';
+    wrap.style.fontWeight = '700';
+    wrap.style.cursor = 'pointer';
+    wrap.style.lineHeight = '1.4';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.id = 'owner-deduct-recharge';
+    cb.style.width = '18px';
+    cb.style.height = '18px';
+    cb.style.flexShrink = '0';
+    cb.style.marginTop = '2px';
+    const txt = document.createElement('span');
+    txt.textContent = 'Solo struttura: detrai importo ricaricato dal preventivo “Il tuo soggiorno”';
+    wrap.appendChild(cb);
+    wrap.appendChild(txt);
+    container.appendChild(wrap);
+    const info = document.createElement('p');
+    info.id = 'owner-deduct-info';
+    info.style.fontSize = '.85em';
+    info.style.margin = '4px 0 0';
+    container.appendChild(info);
+    cb.addEventListener('change', ()=>{ update(); });
   }
   let requestOpened = false;
   function update() {
@@ -245,10 +293,14 @@
     const rate=payment.value==='cash'?.15:payment.value==='deposit'?.20:0;
     const discountCents=Math.round((roomCents+extraCents)*rate);
     const stayCents=roomCents+extraCents-discountCents;
-    const totalCents=stayCents+taxCents+transferCents+holidayCents+welcomeCents;
+    const baseTotalCents=stayCents+taxCents+transferCents+holidayCents+welcomeCents;
     const depositCents=payment.value==='deposit'?Math.round(stayCents*.20):0;
-    lastTotalCents = valid ? totalCents : 0;
+    lastBaseTotalCents = valid ? baseTotalCents : 0;
     lastDepositCents = valid ? depositCents : 0;
+    // Detrazione ricarica: solo se spunta la casella solo struttura
+    const accontoForDeduct = (topupChosenCents !== null) ? topupChosenCents : depositCents;
+    const totalCents = valid && isOwnerDeductChecked() ? Math.max(0, baseTotalCents - accontoForDeduct) : (valid ? baseTotalCents : 0);
+    lastTotalCents = totalCents;
     const egRow=document.getElementById('extra-guest-row'); if(egRow) egRow.hidden=!valid||count!==3;
     const dRow=document.getElementById('discount-row'); if(dRow) dRow.hidden=!valid||rate===0;
     const holidayRow = document.getElementById('holiday-row');
@@ -268,6 +320,23 @@
     if (document.getElementById('welcome-total')) text('welcome-total',euros(welcomeCents/100));
     if (document.getElementById('transfer-total')) text('transfer-total',euros(transferCents/100));
     text('discount-total',`−${euros(discountCents/100)}`);text('grand-total',euros(totalCents/100));
+    // Riga detrazione visibile in Il tuo soggiorno
+    let deductRow = document.getElementById('deduct-recharge-row');
+    if(!deductRow && document.getElementById('grand-total')){
+      const gt = document.getElementById('grand-total');
+      deductRow = document.createElement('div');
+      deductRow.id = 'deduct-recharge-row';
+      deductRow.style.display = 'flex';
+      deductRow.style.justifyContent = 'space-between';
+      deductRow.style.fontSize = '.95em';
+      deductRow.innerHTML = `<span>Detrazione ricarica ricevuta</span><b id="deduct-recharge-total">—</b>`;
+      gt.parentElement?.insertBefore(deductRow, gt.parentElement.lastChild);
+    }
+    if(deductRow){
+      deductRow.hidden = !valid || !isOwnerDeductChecked();
+      const dt = document.getElementById('deduct-recharge-total');
+      if(dt) dt.textContent = `−${euros(accontoForDeduct/100)}`;
+    }
     text('deposit-summary',valid&&payment.value==='deposit'?t("Acconto indicativo: {deposit}. Saldo all'arrivo: {balance}, tassa inclusa.",{deposit:euros(depositCents/100),balance:euros((totalCents-depositCents)/100)}):'');
     if(error){ error.hidden=!invalid; error.textContent=invalid?t('Le date non sono valide. Il check-in non può essere nel passato e il check-out deve essere dopo il check-in.'):''; }
     const hasName = hasClientName();
@@ -277,7 +346,7 @@
     if(send) send.disabled=!valid || !hasName;
     if(requestOpened) text('booking-status',t('Richiesta aperta su WhatsApp. Invia il messaggio e attendi la conferma della struttura.'));
     refreshPayPreviews();
-    return {r,count,nights,roomCents,extraCents,taxCents,transferCents,holidayCents,holidayNights,welcomeCents,discountCents,totalCents,depositCents,valid,hasName,arrivalTime: arrival ? arrival.value : '14:00'};
+    return {r,count,nights,roomCents,extraCents,taxCents,transferCents,holidayCents,holidayNights,welcomeCents,discountCents,totalCents,baseTotalCents,depositCents,valid,hasName,arrivalTime: arrival ? arrival.value : '14:00'};
   }
   function resetRequest() {requestOpened=false;if(status) status.textContent='';update();}
   if(checkin) checkin.addEventListener('change',()=>{if(checkin.value&&(!checkout.value||checkout.value<=checkin.value))checkout.value=nextDay(checkin.value);update();});
@@ -305,6 +374,11 @@
     if(b.welcomeCents)lines.push(`${t('Accoglienza fuori orario')}: ${t(welcomeNames[welcome.value])} · ${euros(b.welcomeCents/100)}`);
     lines.push(`${t('Tassa di soggiorno')}: ${euros(b.taxCents/100)}`);
     if(b.transferCents)lines.push(`${t('Trasferimento aeroporto')}: ${euros(b.transferCents/100)}`);
+    if(isOwnerDeductChecked()){
+      const acc = currentAccontoCents();
+      lines.push(`Totale base: ${euros(b.baseTotalCents/100)}`);
+      lines.push(`Detrazione ricarica ricevuta: −${euros(acc/100)}`);
+    }
     lines.push(`${t('Totale')}: ${euros(b.totalCents/100)}`,`${t('Modalità di pagamento')}: ${t(paymentNames[payment.value])}`);
     if(payment.value==='deposit')lines.push(t("Acconto indicativo: {deposit}. Saldo all'arrivo: {balance}, tassa inclusa.",{deposit:euros(b.depositCents/100),balance:euros((b.totalCents-b.depositCents)/100)}));
     lines.push('Gli sconti si applicano al soggiorno camera e al supplemento terzo ospite; la tassa di soggiorno resta separata. Se scelta l\'opzione, l\'acconto indicativo è il 20% del soggiorno scontato. Modalità di versamento e importi da confermare con la struttura.');
@@ -462,7 +536,7 @@
   setTimeout(()=>{ injectUseDayAdultLabel(); injectUseDayAdultCheckbox(); }, 500);
   setTimeout(()=>{ injectUseDayAdultLabel(); injectUseDayAdultCheckbox(); }, 1500);
 
-  // ============ 04 PAGAMENTO (dopo 03, stessa grafica 03) + 05 GALLERIA + SPAZI ============
+  // ============ 04 PAGAMENTO ============
   function injectCompactCSS(){
     if(document.querySelector('#compact-spacing-css')) return;
     const s = document.createElement('style');
@@ -504,13 +578,32 @@
     const cs = getComputedStyle(source);
     const props = ['background','backgroundColor','color','fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textTransform','padding','paddingTop','paddingBottom','paddingLeft','paddingRight','margin','marginTop','marginBottom','border','borderRadius','boxShadow','maxWidth'];
     props.forEach(p=>{ try{ target.style[p] = cs[p]; }catch(_){} });
-    // Titolo 04 uguale a titolo 03
     const srcH = source.querySelector('h1,h2,h3');
     const dstH = target.querySelector('h2');
     if(srcH && dstH){
       const hcs = getComputedStyle(srcH);
       ['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textTransform','color','margin','marginTop','marginBottom','padding'].forEach(p=>{ try{ dstH.style[p] = hcs[p]; }catch(_){} });
     }
+  }
+  function buildConfirmMessage(){
+    const b = update();
+    const acc = currentAccontoCents();
+    const saldo = Math.max(0, lastTotalCents - 0); // lastTotalCents è già detratto se spunta struttura
+    const lines = [GREETING];
+    lines.push(`Nome: ${val(clientFirst)}`);
+    lines.push(`Cognome: ${val(clientLast)}`);
+    if(checkin && checkin.value) lines.push(`Check-in: ${fmtDate(checkin.value)} · Orario di arrivo: ${b.arrivalTime || '14:00'}`);
+    if(checkout && checkout.value) lines.push(`Check-out: ${fmtDate(checkout.value)} · entro le 10:30`);
+    if(room) lines.push(`Camera: ${t(rooms[room.value].name)}`);
+    lines.push(`Totale preventivo base: ${euros(lastBaseTotalCents/100)}`);
+    lines.push(`Importo ricaricato ricevuto (Very ${PAY_PHONE_VERY}): ${euros(acc/100)}`);
+    lines.push(`Detrazione ricarica: −${euros(acc/100)}`);
+    lines.push(`Totale aggiornato dopo detrazione: ${euros(lastTotalCents/100)}`);
+    lines.push(`Saldo versato: ${euros(Math.max(0, lastTotalCents - 0)/100)}`);
+    lines.push(`Causale: ${CAUSALE}`);
+    lines.push('');
+    lines.push('Conferma: abbiamo ricevuto la ricarica. Il preventivo è aggiornato con la detrazione dell’importo ricaricato come sopra. Grazie!');
+    return lines.join('\n');
   }
   function injectPaymentSection(){
     const old = document.querySelector('#payment-section-04');
@@ -529,7 +622,7 @@
           <div class="pay-row"><span>Intestatario</span><b>${PAY_HOLDER}</b></div>
           <div class="pay-row"><span>IBAN struttura</span><b id="pay-iban-text">${ibanDisplay()}</b></div>
           ${PAY_BANK ? `<div class="pay-row"><span>Banca</span><b>${PAY_BANK}</b></div>` : ''}
-          <p style="font-size:.85em;margin:6px 0">IBAN visibile dopo conferma su WhatsApp. Tendina vuota finché la struttura non lo sblocca.</p>
+          <p style="font-size:.85em;margin:6px 0">IBAN visibile solo se sbloccato E causale spuntata. Se togli la spunta causale, l'IBAN non è mai visibile.</p>
           <button type="button" class="pay-btn2" id="pay-unlock-iban" style="width:100%;margin:4px 0">Sblocca IBAN (solo struttura)</button>
           <div class="pay-row"><span>Causale</span><b>${CAUSALE}</b></div>
           <label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;cursor:pointer;font-size:.9em;font-weight:600;line-height:1.4">
@@ -541,7 +634,6 @@
           <p style="font-size:.9em;margin:8px 0 4px">Opzioni bonifico:</p>
           <ul style="font-size:.9em;margin:4px 0;padding-left:16px">
             <li><b>Saldo intero con bonifico da IBAN a IBAN · prezzo pieno</b></li>
-            <li><b>Acconto 20%</b> con bonifico da IBAN a IBAN + saldo all'arrivo · sconto 20% — acconto da versare nell'area ricarica qui a fianco</li>
           </ul>
           <p style="font-size:.85em">Dopo il bonifico invia la ricevuta su WhatsApp. Modalità di versamento e importi da confermare con la struttura.</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -579,8 +671,10 @@
           </label>
           <p style="font-size:.8em;margin:2px 0">Compilato automaticamente da “PRENOTA diretto - NOTE cliente”.</p>
           <button type="button" class="pay-btn" id="pay-topup-send">Invia richiesta ricarica su WhatsApp</button>
-          <p style="font-size:.85em">Si apre WhatsApp con messaggio pronto: importo, numero Very, nome, Totale / Acconto / Saldo versato. Dopo la ricarica invia screenshot / codice ricarica.</p>
+          <button type="button" class="pay-btn2" id="pay-confirm-copy" style="width:100%;margin-top:8px">Copia conferma ricarica ricevuta per WhatsApp</button>
+          <p style="font-size:.85em">Conferma: stesso messaggio del cliente, aggiornato con detrazione ricarica. Copia e incolla su WhatsApp come conferma di aver ricevuto la ricarica.</p>
           <p id="pay-topup-msg" style="font-size:.85em;color:#c00;min-height:1em"></p>
+          <p id="pay-confirm-preview" style="font-size:.85em;white-space:pre-wrap;background:#f7f7f7;padding:8px;border-radius:8px"></p>
         </div>
       </div>
     `;
@@ -594,19 +688,21 @@
     }
     const copyMsg = sec.querySelector('#pay-copy-msg');
     const doUnlock = ()=>{
+      if(!isCausaleChecked()){ if(copyMsg){ copyMsg.style.color='#c00'; copyMsg.textContent='Spunta prima la casella causale. Senza spunta causale l\'IBAN non è mai visibile.'; } return; }
       if(isIbanUnlocked()){ refreshPayPreviews(); return; }
       const code = prompt('Codice struttura per sbloccare IBAN:');
       if(code === null) return;
       if(code === PAY_UNLOCK_CODE){
         try{ sessionStorage.setItem('pay-iban-until', String(Date.now() + PAY_UNLOCK_MINUTES*60000)); }catch(_){}
         refreshPayPreviews();
-        if(copyMsg){ copyMsg.textContent = 'IBAN sbloccato per 30 minuti.'; }
+        if(copyMsg){ copyMsg.style.color='#0a7a2f'; copyMsg.textContent = 'IBAN sbloccato per 30 minuti (solo con causale spuntata).'; }
       } else {
         if(copyMsg){ copyMsg.style.color = '#c00'; copyMsg.textContent = 'Codice errato. IBAN non sbloccato.'; }
       }
     };
     sec.querySelector('#pay-unlock-iban')?.addEventListener('click', doUnlock);
     sec.querySelector('#pay-copy-iban')?.addEventListener('click', async ()=>{
+      if(!isCausaleChecked()){ if(copyMsg){ copyMsg.style.color = '#c00'; copyMsg.textContent = 'Senza spunta causale l\'IBAN non è mai visibile e non si può copiare.'; } return; }
       if(!isIbanUnlocked()){ if(copyMsg){ copyMsg.style.color = '#c00'; copyMsg.textContent = 'IBAN nascosto. Chiedi alla struttura di sbloccarlo dopo conferma su WhatsApp.'; } return; }
       try{ await navigator.clipboard.writeText(PAY_IBAN); if(copyMsg){ copyMsg.style.color = '#0a7a2f'; copyMsg.textContent = 'IBAN copiato.'; } }catch(_){ if(copyMsg) copyMsg.textContent = 'Copia manuale: ' + PAY_IBAN; }
     });
@@ -614,34 +710,40 @@
       try{ await navigator.clipboard.writeText(CAUSALE); if(copyMsg){ copyMsg.style.color = '#0a7a2f'; copyMsg.textContent = 'Causale copiata.'; } }catch(_){ if(copyMsg) copyMsg.textContent = 'Copia manuale: ' + CAUSALE; }
     });
     const causaleCb = sec.querySelector('#pay-causale-check');
-    const syncCausale = ()=>{ if(causaleCb && payment && payment.value === 'full') causaleCb.checked = true; };
+    const syncCausale = ()=>{ if(causaleCb && payment && payment.value === 'full') causaleCb.checked = true; refreshPayPreviews(); };
     if(payment) payment.addEventListener('change', syncCausale);
+    causaleCb?.addEventListener('change', ()=>{ refreshPayPreviews(); });
     syncCausale();
     const sel = sec.querySelector('#pay-topup-amount');
     const custom = sec.querySelector('#pay-topup-custom');
     const applyTopupChoice = ()=>{
       if(!sel) return;
       if(sel.value === 'custom'){ const v = custom ? Number(custom.value) : 0; topupChosenCents = v > 0 ? Math.round(v*100) : null; }
-      else if(sel.value){ topupChosenCents = Math.round(Number(sel.value)*100); }
+      else if(sel.value){
+        // Tornando a scegliere una ricarica dalla tendina, azzera il personalizzato
+        if(custom) custom.value = '';
+        topupChosenCents = Math.round(Number(sel.value)*100);
+      }
       else { topupChosenCents = null; }
       refreshPayPreviews();
+      update();
     };
     sel?.addEventListener('change', applyTopupChoice);
-    // Importo personalizzato: aggiorna Acconto, e la tendina ritorna vuota su "scegli Acconto 20% del preventivo"
     custom?.addEventListener('input', ()=>{
       const v = Number(custom.value);
       topupChosenCents = v > 0 ? Math.round(v*100) : null;
       if(sel) sel.value = '';
       refreshPayPreviews();
+      update();
     });
     sec.querySelector('#pay-topup-send')?.addEventListener('click', ()=>{
       const name = sec.querySelector('#pay-topup-name');
       const msgEl = sec.querySelector('#pay-topup-msg');
       const acconto = currentAccontoCents();
-      const saldo = Math.max(0, lastTotalCents - acconto);
-      if(!lastTotalCents){ if(msgEl) msgEl.textContent = 'Prima fai il preventivo sopra: Totale preventivo non ancora calcolato.'; return; }
+      const saldo = Math.max(0, lastTotalCents - 0);
+      if(!lastBaseTotalCents){ if(msgEl) msgEl.textContent = 'Prima fai il preventivo sopra: Totale preventivo non ancora calcolato.'; return; }
       if(!causaleCb || !causaleCb.checked){ if(msgEl) msgEl.textContent = 'Spunta la casella causale “rimborso spese amministrazione”.'; causaleCb?.focus(); return; }
-      const lines = [GREETING, `Vorrei inviare l'acconto con ricarica telefonica - gestore Very.`, `Numero struttura Very: ${PAY_PHONE_VERY}`, `Causale: ${CAUSALE}`, `Totale preventivo: ${euros(lastTotalCents/100)}`, `Acconto 20% · sconto 20% - importo scelto: ${euros(acconto/100)}`, `Saldo versato: ${euros(saldo/100)}`, `Nome e Cognome: ${name ? (name.value.trim() || (val(clientFirst) + ' ' + val(clientLast)).trim() || '-') : '-'}`];
+      const lines = [GREETING, `Vorrei inviare l'acconto con ricarica telefonica - gestore Very.`, `Numero struttura Very: ${PAY_PHONE_VERY}`, `Causale: ${CAUSALE}`, `Totale preventivo: ${euros(lastBaseTotalCents/100)}`, `Acconto 20% · sconto 20% - importo scelto: ${euros(acconto/100)}`, `Saldo versato: ${euros(Math.max(0, lastBaseTotalCents - acconto)/100)}`, `Nome e Cognome: ${name ? (name.value.trim() || (val(clientFirst) + ' ' + val(clientLast)).trim() || '-') : '-'}`];
       if(checkin && checkin.value) lines.push(`Check-in: ${fmtDate(checkin.value)}`);
       if(checkout && checkout.value) lines.push(`Check-out: ${fmtDate(checkout.value)}`);
       lines.push('Dopo la ricarica invio screenshot / codice ricarica. Potete confermare? Grazie!');
@@ -649,12 +751,26 @@
       window.open(href, '_blank', 'noopener,noreferrer');
       if(msgEl){ msgEl.style.color = '#0a7a2f'; msgEl.textContent = 'WhatsApp aperto con richiesta ricarica pronta.'; }
     });
+    // Tasto conferma ricarica ricevuta: stesso messaggio cliente aggiornato con detrazione
+    sec.querySelector('#pay-confirm-copy')?.addEventListener('click', async ()=>{
+      const msgEl = sec.querySelector('#pay-topup-msg');
+      const preview = sec.querySelector('#pay-confirm-preview');
+      // Assicura che la detrazione sia attiva per il messaggio di conferma
+      const deductCb = document.getElementById('owner-deduct-recharge');
+      if(deductCb && !deductCb.checked){ deductCb.checked = true; update(); }
+      const msg = buildConfirmMessage();
+      if(preview) preview.textContent = msg;
+      try{ await navigator.clipboard.writeText(msg); if(msgEl){ msgEl.style.color='#0a7a2f'; msgEl.textContent='Messaggio di conferma copiato. Incollalo su WhatsApp al cliente.'; } }catch(_){ if(msgEl) msgEl.textContent='Copia manuale dal riquadro sotto.'; }
+      const href = `https://wa.me/${PAY_WHATSAPP}?text=${encodeURIComponent(msg)}`;
+      window.open(href, '_blank', 'noopener,noreferrer');
+    });
     refreshPayPreviews();
   }
   injectCompactCSS();
   injectPaymentSection();
-  setTimeout(()=>{ injectPaymentSection(); update(); }, 500);
-  setTimeout(()=>{ renameGalleryTo05(); injectPaymentSection(); }, 1500);
+  injectOwnerDeduct();
+  setTimeout(()=>{ injectPaymentSection(); injectOwnerDeduct(); update(); }, 500);
+  setTimeout(()=>{ renameGalleryTo05(); injectPaymentSection(); injectOwnerDeduct(); }, 1500);
 
   update();
 })();
