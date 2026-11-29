@@ -46,6 +46,8 @@
   const text = (id,value) => {const el=document.getElementById(id); if(el) el.textContent=value;};
   const val = el => el ? el.value.trim() : '';
   const GREETING = 'Buongiorno. Vorrei richiedere disponibilità al B&B Lillo - Stella per soggiornare.';
+  const ADULT_TEXT = 'dichiaro di essere maggiore di anni 18, e di accompagnarmi a persona maggiore di anni 18. Presenteremo i documenti comprovanti originali in visione al momento dell\'ingresso nella struttura';
+  const ADULT_LABEL = 'SOLO PER MAGGIORENNI DI ANNI 18';
   function fixGreeting(msg){
     if(!msg) return msg;
     let out = msg;
@@ -53,7 +55,6 @@
     out = out.replace(/^\s*Ciao!/i, GREETING);
     return out;
   }
-  // Trova Nome/Cognome anche nel modulo USE-DAY (ID diversi)
   function findNameFields(scope){
     if(!scope) scope = document;
     let first = scope.querySelector('#use-day-firstname, #useday-firstname, [name*="use-day-first"], [name*="firstname"], [name*="nome"], [id*="firstname"], [id*="first-name"]');
@@ -77,13 +78,21 @@
     const fn = val(first), ln = val(last);
     if(!fn && !ln) return msg;
     const lines = msg.split('\n');
-    // Inserisce Nome/Cognome subito dopo la prima riga (saluto)
-    const insertAt = lines.length ? 1 : 0;
     const toAdd = [];
     if(fn) toAdd.push(`Nome: ${fn}`);
     if(ln) toAdd.push(`Cognome: ${ln}`);
-    lines.splice(insertAt, 0, ...toAdd);
+    lines.splice(lines.length ? 1 : 0, 0, ...toAdd);
     return lines.join('\n');
+  }
+  function injectAdultIntoMessage(msg){
+    if(!msg) return msg;
+    if(/maggiore di anni 18/i.test(msg)) return msg;
+    const cb = document.querySelector('#use-day-adult, [data-use-day-adult]');
+    if(cb && !cb.checked) return msg;
+    // Solo per messaggi USE-DAY: se contiene USE-DAY oppure se la casella esiste ed è spuntata
+    const isUseDay = /USE-DAY|USE DAY|USEDAY/i.test(msg) || (cb && cb.checked);
+    if(!isUseDay) return msg;
+    return msg + '\nDichiarazione: ' + ADULT_TEXT;
   }
   function fixWaUrl(url){
     try{
@@ -95,6 +104,7 @@
       try{ decoded = decodeURIComponent(raw); }catch(_){}
       let fixed = fixGreeting(decoded);
       fixed = injectNameIntoMessage(fixed);
+      fixed = injectAdultIntoMessage(fixed);
       if(fixed === decoded) return url;
       u.searchParams.set('text', fixed);
       return u.toString();
@@ -253,7 +263,7 @@
     if(status) status.append(document.createTextNode(' '+t('Se WhatsApp non si apre, usa questo link.')+' '),link);
   });
 
-  // ============ PREVENTIVO USE-DAY - BLOCCO UNIVERSALE ============
+  // ============ PREVENTIVO USE-DAY ============
   function findUseDayScope(){
     const all = Array.from(document.querySelectorAll('section, div, form, article'));
     for(const el of all){
@@ -263,6 +273,73 @@
       }
     }
     return document.querySelector('#use-day-form, #useday-form, form[data-use-day]');
+  }
+  // 1) Aggiunge SOLO PER MAGGIORENNI DI ANNI 18 di fianco a Preventivo USE-DAY.
+  function injectUseDayAdultLabel(){
+    if(document.querySelector('[data-use-day-adult-label]')) return;
+    const candidates = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,p,span,legend,label,div,strong,b'));
+    for(const el of candidates){
+      const txt = (el.textContent||'');
+      if(/Preventivo\s+USE-DAY/i.test(txt) && el.children.length <= 2){
+        const badge = document.createElement('span');
+        badge.setAttribute('data-use-day-adult-label','');
+        badge.textContent = ' ' + ADULT_LABEL;
+        badge.style.fontWeight = '900';
+        badge.style.textDecoration = 'underline';
+        badge.style.textDecorationThickness = '3px';
+        badge.style.textUnderlineOffset = '3px';
+        badge.style.fontSize = '1.15em';
+        badge.style.letterSpacing = '0.02em';
+        badge.style.color = '#000';
+        badge.style.marginLeft = '8px';
+        el.appendChild(badge);
+        return;
+      }
+    }
+    const scope = findUseDayScope();
+    if(scope){
+      const badge = document.createElement('p');
+      badge.setAttribute('data-use-day-adult-label','');
+      badge.textContent = ADULT_LABEL;
+      badge.style.fontWeight = '900';
+      badge.style.textDecoration = 'underline';
+      badge.style.textDecorationThickness = '3px';
+      badge.style.fontSize = '1.15em';
+      scope.prepend(badge);
+    }
+  }
+  // 2) Aggiunge casella obbligatoria maggiorenni
+  function injectUseDayAdultCheckbox(){
+    if(document.querySelector('#use-day-adult')) return null;
+    const scope = findUseDayScope();
+    if(!scope) return null;
+    const btn = scope.querySelector('button, input[type="submit"], a[href*="wa.me"]');
+    const wrap = document.createElement('label');
+    wrap.setAttribute('data-use-day-adult-wrap','');
+    wrap.style.display = 'flex';
+    wrap.style.gap = '10px';
+    wrap.style.alignItems = 'flex-start';
+    wrap.style.margin = '12px 0';
+    wrap.style.cursor = 'pointer';
+    wrap.style.fontWeight = '600';
+    wrap.style.lineHeight = '1.4';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.id = 'use-day-adult';
+    cb.setAttribute('data-use-day-adult','');
+    cb.required = true;
+    cb.style.width = '20px';
+    cb.style.height = '20px';
+    cb.style.flexShrink = '0';
+    cb.style.marginTop = '2px';
+    cb.style.accentColor = '#000';
+    const txt = document.createElement('span');
+    txt.textContent = ADULT_TEXT;
+    wrap.appendChild(cb);
+    wrap.appendChild(txt);
+    if(btn && btn.parentElement) btn.parentElement.insertBefore(wrap, btn);
+    else scope.appendChild(wrap);
+    return cb;
   }
   function blockUseDayIfNoName(e){
     const target = e.target;
@@ -274,14 +351,20 @@
     const {first, last} = findNameFields(scope);
     if(first) first.required = true;
     if(last) last.required = true;
-    if(first && last && val(first) && val(last)) return false;
+    const adultCb = document.querySelector('#use-day-adult, [data-use-day-adult]');
+    if(adultCb) adultCb.required = true;
+    if(first && last && val(first) && val(last) && (!adultCb || adultCb.checked)) return false;
     e.preventDefault();
     e.stopPropagation();
     if(e.stopImmediatePropagation) e.stopImmediatePropagation();
-    const missing = (first && !val(first)) ? first : last;
+    // Priorità: prima Nome/Cognome, poi casella maggiorenni
+    let missing = null;
+    if(first && !val(first)) missing = first;
+    else if(last && !val(last)) missing = last;
+    else if(adultCb && !adultCb.checked) missing = adultCb;
     if(missing){
       missing.focus();
-      missing.reportValidity && missing.reportValidity();
+      if(missing.reportValidity) { try{ missing.reportValidity(); }catch(_){} }
       missing.style.outline = '2px solid #c00';
       setTimeout(()=>{ missing.style.outline=''; }, 2000);
       let err = scope ? scope.querySelector('[data-use-day-error]') : null;
@@ -290,10 +373,13 @@
         err.setAttribute('data-use-day-error','');
         err.style.color = '#c00';
         err.style.fontWeight = '700';
-        err.textContent = 'Inserisci Nome e Cognome per effettuare il preventivo USE-DAY.';
-        (btn ? btn.parentElement : scope).appendChild(err);
+        scope.appendChild(err);
       }
-      if(err) err.hidden = false;
+      if(err){
+        err.hidden = false;
+        if(adultCb && !adultCb.checked && first && val(first) && last && val(last)) err.textContent = 'Devi spuntare la dichiarazione di maggiore età per effettuare il preventivo USE-DAY.';
+        else err.textContent = 'Inserisci Nome e Cognome e spunta la dichiarazione di maggiore età per effettuare il preventivo USE-DAY.';
+      }
     }
     return true;
   }
@@ -306,6 +392,11 @@
     if(first) first.required = true;
     if(last) last.required = true;
   }, true);
+  // Esegui subito e riprova dopo 500ms (se la sezione USE-DAY si carica dopo)
+  injectUseDayAdultLabel();
+  injectUseDayAdultCheckbox();
+  setTimeout(()=>{ injectUseDayAdultLabel(); injectUseDayAdultCheckbox(); }, 500);
+  setTimeout(()=>{ injectUseDayAdultLabel(); injectUseDayAdultCheckbox(); }, 1500);
 
   update();
 })();
