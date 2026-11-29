@@ -11,6 +11,17 @@
   const send = document.querySelector('#send-request');
   const error = document.querySelector('#booking-error');
   const status = document.querySelector('#booking-status');
+  const clientFirst = document.querySelector('#client-firstname');
+  const clientLast = document.querySelector('#client-lastname');
+  const clientNat = document.querySelector('#client-nationality');
+  const clientCity = document.querySelector('#client-city');
+  const minors05 = document.querySelector('#minors-0-5');
+  const minors611 = document.querySelector('#minors-6-11');
+  const minors1217 = document.querySelector('#minors-12-17');
+  const over60 = document.querySelector('#over-60');
+  const clientPath = document.querySelector('#client-pathology');
+  const clientRel = document.querySelector('#client-relationship');
+  const clientError = document.querySelector('#client-error');
   const t = (key, values) => window.siteI18n.t(key, values);
   const rooms = {matrimoniale:{name:'Camera Rossa Matrimoniale n. 3',price:40,max:3},singola:{name:'Camera uso misto Matrimoniale Single n. 2',price:30,max:3},balcone:{name:'Camera Matrimoniale armadio rosso e balcone n. 1',price:35,max:3}};
   const paymentNames = {full:'Carta o bonifico · prezzo pieno',cash:"Contanti all'ingresso · sconto 15%",deposit:'Acconto 20% e saldo in contanti · sconto 20%'};
@@ -20,6 +31,8 @@
   const euros = n => new Intl.NumberFormat(window.siteI18n.locale,{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(n);
   const fmtDate = s => new Date(`${s}T12:00:00`).toLocaleDateString(window.siteI18n.locale,{day:'2-digit',month:'short',year:'numeric'});
   const text = (id,value) => {document.getElementById(id).textContent=value;};
+  const val = el => el ? el.value.trim() : '';
+  function hasClientName(){ return !!(clientFirst && clientLast && val(clientFirst) && val(clientLast)); }
   function easterSunday(year){
     const a = year % 19, b = Math.floor(year / 100), c = year % 100;
     const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
@@ -69,7 +82,6 @@
     const transferCents = (transfer && transfer.value === 'transfer') ? 1000 : 0;
     const holidayNights = valid ? countHolidayNights(checkin.value, n) : 0;
     const holidayCents = holidayNights * 500;
-    // Accoglienza fuori orario: UNA SOLA VOLTA per soggiorno, non a notte
     const welcomeCents = (welcome && welcome.value === 'outside') ? 500 : (welcome && welcome.value === 'night') ? 1000 : 0;
     const rate=payment.value==='cash'?.15:payment.value==='deposit'?.20:0;
     const discountCents=Math.round((roomCents+extraCents)*rate);
@@ -98,21 +110,32 @@
     text('deposit-summary',valid&&payment.value==='deposit'?t("Acconto indicativo: {deposit}. Saldo all'arrivo: {balance}, tassa inclusa.",{deposit:euros(depositCents/100),balance:euros((totalCents-depositCents)/100)}):'');
     error.hidden=!invalid;
     error.textContent=invalid?t('Le date non sono valide. Il check-in non può essere nel passato e il check-out deve essere dopo il check-in.'):'';
+    // Nome e Cognome pregiudiziali al preventivo
+    const hasName = hasClientName();
+    if(clientError) clientError.hidden = hasName;
     checkin.setCustomValidity(checkin.value?'':t('Seleziona entrambe le date per continuare.'));
     checkout.setCustomValidity(checkout.value?'':t('Seleziona entrambe le date per continuare.'));
-    send.disabled=!valid;
+    send.disabled=!valid || !hasName;
     if(requestOpened) text('booking-status',t('Richiesta aperta su WhatsApp. Invia il messaggio e attendi la conferma della struttura.'));
-    return {r,count,nights,roomCents,extraCents,taxCents,transferCents,holidayCents,holidayNights,welcomeCents,discountCents,totalCents,depositCents,valid};
+    return {r,count,nights,roomCents,extraCents,taxCents,transferCents,holidayCents,holidayNights,welcomeCents,discountCents,totalCents,depositCents,valid,hasName};
   }
   function resetRequest() {requestOpened=false;status.textContent='';update();}
   checkin.addEventListener('change',()=>{if(checkin.value&&(!checkout.value||checkout.value<=checkin.value))checkout.value=nextDay(checkin.value);update();});
   form.addEventListener('input',resetRequest);
   form.addEventListener('change',resetRequest);
+  // NOTE cliente sono fuori dal form, ma aggiornano lo stesso il preventivo
+  document.querySelectorAll('#client-notes input, #client-notes select').forEach(el=>el.addEventListener('input',resetRequest));
+  document.querySelectorAll('#client-notes input, #client-notes select').forEach(el=>el.addEventListener('change',resetRequest));
   document.querySelectorAll('.choose-room').forEach(link=>link.addEventListener('click',()=>{room.value=link.dataset.room;resetRequest();}));
   window.addEventListener('languagechange',()=>{requestOpened=false;status.textContent='';update();});
   form.addEventListener('submit',event=>{
     event.preventDefault();
     const b=update();
+    if(!b.hasName){
+      if(clientError) clientError.hidden=false;
+      if(clientFirst && !val(clientFirst)) clientFirst.focus(); else if(clientLast) clientLast.focus();
+      return;
+    }
     if(!b.valid||!form.reportValidity())return;
     const lines=[t('Ciao! Vorrei richiedere disponibilità al B&B Lillo - Stella.'),`${t('Camera')}: ${t(b.r.name)}`,`${t('Check-in')}: ${fmtDate(checkin.value)} · 11:00`,`${t('Check-in')}: ${fmtDate(checkin.value)} · dalle 12:00 alle 19:00`,`${t('Check-out')}: ${fmtDate(checkout.value)} · entro le 10:30`,t('Soggiorno: {n} · Ospiti: {g}',{n:b.nights,g:b.count}),`${t('Camera')}: ${euros(b.roomCents/100)}`];
     if(b.extraCents)lines.push(`${t('Supplemento terzo ospite')}: ${euros(b.extraCents/100)}`);
@@ -123,7 +146,16 @@
     if(b.transferCents)lines.push(`${t('Trasferimento aeroporto')}: ${euros(b.transferCents/100)}`);
     lines.push(`${t('Totale')}: ${euros(b.totalCents/100)}`,`${t('Modalità di pagamento')}: ${t(paymentNames[payment.value])}`);
     if(payment.value==='deposit')lines.push(t("Acconto indicativo: {deposit}. Saldo all'arrivo: {balance}, tassa inclusa.",{deposit:euros(b.depositCents/100),balance:euros((b.totalCents-b.depositCents)/100)}));
-    lines.push(t('Gli sconti si applicano al soggiorno e al supplemento terzo ospite; la tassa di soggiorno resta separata. L\'acconto indicativo è il 20% del soggiorno scontato. Modalità di versamento e importi da confermare con la struttura.'),'',t('È disponibile? Potete confermare il preventivo e le condizioni di cancellazione e pagamento? Grazie!'));
+    lines.push(t('Gli sconti si applicano al soggiorno e al supplemento terzo ospite; la tassa di soggiorno resta separata. L\'acconto indicativo è il 20% del soggiorno scontato. Modalità di versamento e importi da confermare con la struttura.'));
+    // NOTE cliente
+    lines.push('', '--- PRENOTA diretto - NOTE cliente ---', `Nome: ${val(clientFirst)}`, `Cognome: ${val(clientLast)}`);
+    if(val(clientNat)) lines.push(`Nazionalità: ${val(clientNat)}`);
+    if(val(clientCity)) lines.push(`a) Città di residenza: ${val(clientCity)}`);
+    lines.push(`b) Minori 0-5 anni: ${minors05 ? minors05.value : '0'}`, `b) Minori 6-11 anni: ${minors611 ? minors611.value : '0'}`, `b) Minori 12-17 anni: ${minors1217 ? minors1217.value : '0'}`);
+    lines.push(`c) Over 60 anni: ${over60 ? over60.value : '0'}`);
+    lines.push(`d) Patologie che non consentono piena autonomia: ${clientPath ? clientPath.value : 'No'}`);
+    lines.push(`e) Coppia o amicizia: ${clientRel ? clientRel.value : 'Coppia'}`);
+    lines.push('',t('È disponibile? Potete confermare il preventivo e le condizioni di cancellazione e pagamento? Grazie!'));
     const href=`https://wa.me/393396663166?text=${encodeURIComponent(lines.join('\n'))}`;
     window.open(href,'_blank','noopener,noreferrer');
     requestOpened=true;update();
