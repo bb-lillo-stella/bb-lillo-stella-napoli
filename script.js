@@ -4,7 +4,19 @@
   const checkin = document.querySelector('#checkin');
   const checkout = document.querySelector('#checkout');
   const arrival = document.querySelector('#arrival-time');
-  const arrivalNote = document.querySelector('#arrival-note');
+  // CORREZIONE: se #arrival-note non esiste in index.html, la crea da solo
+  let arrivalNote = document.querySelector('#arrival-note');
+  if(!arrivalNote && arrival && arrival.parentElement){
+    arrivalNote = document.createElement('span');
+    arrivalNote.id = 'arrival-note';
+    arrivalNote.className = 'payment-note';
+    arrivalNote.style.display = 'block';
+    arrivalNote.style.marginTop = '8px';
+    arrivalNote.style.textTransform = 'none';
+    arrivalNote.style.letterSpacing = 'normal';
+    arrivalNote.style.lineHeight = '1.4';
+    arrival.parentElement.appendChild(arrivalNote);
+  }
   const room = document.querySelector('#room');
   const guests = document.querySelector('#guests');
   const payment = document.querySelector('#payment');
@@ -35,15 +47,15 @@
   const text = (id,value) => {document.getElementById(id).textContent=value;};
   const val = el => el ? el.value.trim() : '';
   function hasClientName(){ return !!(clientFirst && clientLast && val(clientFirst) && val(clientLast)); }
-  // Orario di arrivo -> Accoglienza, sempre, ad ogni ricalcolo
-  // Supplemento: Notturno 21:00-9:00 = +10€, Fuori orario 9:00-12:00 e 19:00-21:00 = +5€, Normale 12:00-19:00 = 0€
+  // Orario di arrivo -> Accoglienza + didascalia, sempre, ad ogni ricalcolo
+  // Supplemento: 21:00 - 9:00 = notturno +10€, 9:00-12:00 e 19:00-21:00 = +5€, 12:00-19:00 = 0€
   function syncWelcomeFromArrival(){
     if(!arrival || !welcome) return;
     const time = arrival.value || '14:00';
     if(time >= '21:00' || time < '09:00') welcome.value = 'night';
     else if(time < '12:00' || time >= '19:00') welcome.value = 'outside';
     else welcome.value = 'none';
-    // Didascalia sotto Orario di arrivo - stringa intera
+    // Didascalia sotto Orario di arrivo - stringa intera, sempre visibile
     if(arrivalNote){
       if(time >= '00:00' && time < '09:00') arrivalNote.textContent = `Orario ${time} - si riferisce alla notte tra la data reale di check-in selezionata ed il giorno dopo di arrivo risultante da calendario.`;
       else if(time >= '21:00' && time <= '23:59') arrivalNote.textContent = `Orario ${time} - si riferisce alla sera della data di check-in selezionata.`;
