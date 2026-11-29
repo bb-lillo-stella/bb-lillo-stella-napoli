@@ -43,8 +43,11 @@
   const nextDay = s => {const d = new Date(`${s}T12:00:00`);d.setDate(d.getDate()+1);return dateString(d);};
   const euros = n => new Intl.NumberFormat(window.siteI18n.locale,{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(n);
   const fmtDate = s => new Date(`${s}T12:00:00`).toLocaleDateString(window.siteI18n.locale,{day:'2-digit',month:'short',year:'numeric'});
-  const text = (id,value) => {document.getElementById(id).textContent=value;};
+  const text = (id,value) => {const el=document.getElementById(id); if(el) el.textContent=value;};
   const val = el => el ? el.value.trim() : '';
+  const GREETING = 'Buongiorno. Vorrei richiedere disponibilità al B&B Lillo - Stella per soggiornare.';
+  // Sicurezza: qualsiasi messaggio WhatsApp che inizia con Ciao! viene corretto in Buongiorno.
+  function fixGreeting(msg){ return msg.replace(/^Ciao! Vorrei richiedere disponibilità[^\n]*/i, GREETING).replace(/^Ciao![^\n]*\n/i, GREETING + '\n'); }
   function hasClientName(){ return !!(clientFirst && clientLast && val(clientFirst) && val(clientLast)); }
   function syncWelcomeFromArrival(){
     if(!arrival || !welcome) return;
@@ -91,10 +94,11 @@
   }
   let requestOpened = false;
   function update() {
+    if(!form) return {};
     syncWelcomeFromArrival();
     const today = dateString(new Date());
-    checkin.min = today;
-    checkout.min = nextDay(checkin.value && checkin.value >= today ? checkin.value : today);
+    if(checkin) checkin.min = today;
+    if(checkout) checkout.min = nextDay(checkin.value && checkin.value >= today ? checkin.value : today);
     const r = rooms[room.value];
     Array.from(room.options).forEach(option => {const entry=rooms[option.value];option.textContent=`${t(entry.name)} — ${euros(entry.price)} ${t('/ notte')}`;});
     Array.from(guests.options).forEach(option => {option.disabled=Number(option.value)>r.max;});
@@ -114,8 +118,8 @@
     const stayCents=roomCents+extraCents-discountCents;
     const totalCents=stayCents+taxCents+transferCents+holidayCents+welcomeCents;
     const depositCents=payment.value==='deposit'?Math.round(stayCents*.20):0;
-    document.getElementById('extra-guest-row').hidden=!valid||count!==3;
-    document.getElementById('discount-row').hidden=!valid||rate===0;
+    const egRow=document.getElementById('extra-guest-row'); if(egRow) egRow.hidden=!valid||count!==3;
+    const dRow=document.getElementById('discount-row'); if(dRow) dRow.hidden=!valid||rate===0;
     const holidayRow = document.getElementById('holiday-row');
     if (holidayRow) holidayRow.hidden = !valid || holidayCents === 0;
     const welcomeRow = document.getElementById('welcome-row');
@@ -134,26 +138,23 @@
     if (document.getElementById('transfer-total')) text('transfer-total',euros(transferCents/100));
     text('discount-total',`−${euros(discountCents/100)}`);text('grand-total',euros(totalCents/100));
     text('deposit-summary',valid&&payment.value==='deposit'?t("Acconto indicativo: {deposit}. Saldo all'arrivo: {balance}, tassa inclusa.",{deposit:euros(depositCents/100),balance:euros((totalCents-depositCents)/100)}):'');
-    error.hidden=!invalid;
-    error.textContent=invalid?t('Le date non sono valide. Il check-in non può essere nel passato e il check-out deve essere dopo il check-in.'):'';
+    if(error){ error.hidden=!invalid; error.textContent=invalid?t('Le date non sono valide. Il check-in non può essere nel passato e il check-out deve essere dopo il check-in.'):''; }
     const hasName = hasClientName();
     if(clientError) clientError.hidden = hasName;
-    checkin.setCustomValidity(checkin.value?'':t('Seleziona entrambe le date per continuare.'));
-    checkout.setCustomValidity(checkout.value?'':t('Seleziona entrambe le date per continuare.'));
-    send.disabled=!valid || !hasName;
+    if(checkin) checkin.setCustomValidity(checkin.value?'':t('Seleziona entrambe le date per continuare.'));
+    if(checkout) checkout.setCustomValidity(checkout.value?'':t('Seleziona entrambe le date per continuare.'));
+    if(send) send.disabled=!valid || !hasName;
     if(requestOpened) text('booking-status',t('Richiesta aperta su WhatsApp. Invia il messaggio e attendi la conferma della struttura.'));
     return {r,count,nights,roomCents,extraCents,taxCents,transferCents,holidayCents,holidayNights,welcomeCents,discountCents,totalCents,depositCents,valid,hasName,arrivalTime: arrival ? arrival.value : '14:00'};
   }
-  function resetRequest() {requestOpened=false;status.textContent='';update();}
-  checkin.addEventListener('change',()=>{if(checkin.value&&(!checkout.value||checkout.value<=checkin.value))checkout.value=nextDay(checkin.value);update();});
+  function resetRequest() {requestOpened=false;if(status) status.textContent='';update();}
+  if(checkin) checkin.addEventListener('change',()=>{if(checkin.value&&(!checkout.value||checkout.value<=checkin.value))checkout.value=nextDay(checkin.value);update();});
   if(arrival) arrival.addEventListener('change',()=>{resetRequest();});
-  form.addEventListener('input',resetRequest);
-  form.addEventListener('change',resetRequest);
-  document.querySelectorAll('#client-notes input, #client-notes select').forEach(el=>el.addEventListener('input',resetRequest));
-  document.querySelectorAll('#client-notes input, #client-notes select').forEach(el=>el.addEventListener('change',resetRequest));
-  document.querySelectorAll('.choose-room').forEach(link=>link.addEventListener('click',()=>{room.value=link.dataset.room;resetRequest();}));
-  window.addEventListener('languagechange',()=>{requestOpened=false;status.textContent='';update();});
-  form.addEventListener('submit',event=>{
+  if(form){ form.addEventListener('input',resetRequest); form.addEventListener('change',resetRequest); }
+  document.querySelectorAll('#client-notes input, #client-notes select').forEach(el=>{el.addEventListener('input',resetRequest); el.addEventListener('change',resetRequest);});
+  document.querySelectorAll('.choose-room').forEach(link=>link.addEventListener('click',()=>{if(room) room.value=link.dataset.room;resetRequest();}));
+  window.addEventListener('languagechange',()=>{requestOpened=false;if(status) status.textContent='';update();});
+  if(form) form.addEventListener('submit',event=>{
     event.preventDefault();
     const b=update();
     if(!b.hasName){
@@ -162,7 +163,7 @@
       return;
     }
     if(!b.valid||!form.reportValidity())return;
-    const lines=['Buongiorno. Vorrei richiedere disponibilità al B&B Lillo - Stella per soggiornare.',`${t('Camera')}: ${t(b.r.name)}`,`${t('Check-in')}: ${fmtDate(checkin.value)} · ${t('Orario di arrivo')}: ${b.arrivalTime}`,`${t('Check-out')}: ${fmtDate(checkout.value)} · entro le 10:30`,t('Soggiorno: {n} · Ospiti: {g}',{n:b.nights,g:b.count}),`${t('Camera')}: ${euros(b.roomCents/100)}`];
+    const lines=[GREETING,`${t('Camera')}: ${t(b.r.name)}`,`${t('Check-in')}: ${fmtDate(checkin.value)} · ${t('Orario di arrivo')}: ${b.arrivalTime}`,`${t('Check-out')}: ${fmtDate(checkout.value)} · entro le 10:30`,t('Soggiorno: {n} · Ospiti: {g}',{n:b.nights,g:b.count}),`${t('Camera')}: ${euros(b.roomCents/100)}`];
     if(b.extraCents)lines.push(`${t('Supplemento terzo ospite')}: ${euros(b.extraCents/100)}`);
     if(b.discountCents)lines.push(`${t('Sconto')}: −${euros(b.discountCents/100)}`);
     if(b.holidayCents)lines.push(`${t('Supplemento festività')}: ${euros(b.holidayCents/100)} (${b.holidayNights} × ${euros(5)})`);
@@ -180,11 +181,87 @@
     lines.push(`d) Patologie che non consentono piena autonomia: ${clientPath ? clientPath.value : 'No'}`);
     lines.push(`e) Coppia o amicizia: ${clientRel ? clientRel.value : 'Coppia'}`);
     lines.push('',t('È disponibile? Potete confermare il preventivo e le condizioni di cancellazione e pagamento? Grazie!'));
-    const href=`https://wa.me/393396663166?text=${encodeURIComponent(lines.join('\n'))}`;
+    const href=`https://wa.me/393396663166?text=${encodeURIComponent(fixGreeting(lines.join('\n')))}`;
     window.open(href,'_blank','noopener,noreferrer');
     requestOpened=true;update();
     const link=document.createElement('a');link.href=href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=t('Apri WhatsApp');
-    status.append(document.createTextNode(' '+t('Se WhatsApp non si apre, usa questo link.')+' '),link);
+    if(status) status.append(document.createTextNode(' '+t('Se WhatsApp non si apre, usa questo link.')+' '),link);
   });
+
+  // ============ PREVENTIVO USE-DAY ============
+  // Nome e Cognome obbligatori anche qui + saluto Buongiorno. senza Ciao!
+  // Cerca il modulo USE-DAY con vari ID possibili, altrimenti usa i campi principali
+  const useDayForm = document.querySelector('#use-day-form, #useday-form, #useDayForm, form[data-use-day], #preventivo-use-day');
+  const useDayFirst = document.querySelector('#use-day-firstname, #useday-firstname, #use-day-client-firstname, #use-day-name');
+  const useDayLast = document.querySelector('#use-day-lastname, #useday-lastname, #use-day-client-lastname, #use-day-surname');
+  const useDaySend = document.querySelector('#use-day-send, #useday-send, #send-use-day, #use-day-submit');
+  const useDayError = document.querySelector('#use-day-error, #useday-error, #use-day-client-error');
+  const useDayStatus = document.querySelector('#use-day-status, #useday-status');
+
+  function useDayHasName(){
+    const f = useDayFirst || clientFirst;
+    const l = useDayLast || clientLast;
+    return !!(f && l && val(f) && val(l));
+  }
+  function useDayCheck(){
+    const has = useDayHasName();
+    if(useDayError) useDayError.hidden = has;
+    if(useDaySend) useDaySend.disabled = !has;
+    // Rende obbligatori gli input anche a livello HTML
+    [useDayFirst, useDayLast, clientFirst, clientLast].forEach(el=>{ if(el) el.required = true; });
+    return has;
+  }
+  function useDayFixSubmit(e){
+    // Se il modulo USE-DAY esiste, blocca se mancano Nome/Cognome
+    if(!useDayHasName()){
+      e.preventDefault(); e.stopPropagation();
+      if(useDayError) useDayError.hidden = false;
+      const f = useDayFirst || clientFirst;
+      const l = useDayLast || clientLast;
+      if(f && !val(f)) f.focus(); else if(l) l.focus();
+      if(useDayStatus) useDayStatus.textContent = 'Inserisci Nome e Cognome per effettuare il preventivo USE-DAY.';
+      return false;
+    }
+    // Se il messaggio USE-DAY viene costruito da un altro script con Ciao!, lo correggiamo
+    // intercettando l'apertura WhatsApp nei prossimi 500ms
+    const origOpen = window.open;
+    let patched = false;
+    if(!window.__useDayPatched){
+      window.__useDayPatched = true;
+      window.open = function(url, ...rest){
+        if(typeof url === 'string' && url.includes('wa.me')){
+          try{
+            const u = new URL(url);
+            const txt = u.searchParams.get('text') || '';
+            const decoded = decodeURIComponent(txt);
+            if(/^Ciao!/i.test(decoded.trim())){
+              const fixed = fixGreeting(decoded);
+              u.searchParams.set('text', fixed);
+              url = u.toString();
+            }
+          }catch(_){}
+        }
+        return origOpen.call(window, url, ...rest);
+      };
+    }
+    return true;
+  }
+  // Applica il controllo a tutti i form USE-DAY trovati
+  [useDayForm, useDaySend].forEach(el=>{
+    if(!el) return;
+    el.addEventListener('click', useDayCheck, true);
+    el.addEventListener('submit', useDayFixSubmit, true);
+  });
+  [useDayFirst, useDayLast, clientFirst, clientLast].forEach(el=>{
+    if(!el) return;
+    el.addEventListener('input', useDayCheck);
+    el.addEventListener('change', useDayCheck);
+  });
+  // Se il modulo USE-DAY condivide lo stesso form del preventivo principale, il controllo sopra basta.
+  // Se invece il pulsante USE-DAY è un bottone fuori dal form, lo agganciamo comunque:
+  document.querySelectorAll('[data-use-day-submit], .use-day-submit, .send-use-day').forEach(btn=>{
+    btn.addEventListener('click', useDayFixSubmit, true);
+  });
+  useDayCheck();
   update();
 })();
