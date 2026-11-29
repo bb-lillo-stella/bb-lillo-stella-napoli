@@ -72,7 +72,6 @@
     }catch(_){}
     return false;
   }
-  // IBAN visibile SOLO se sbloccato E causale spuntata. Se togli la spunta, mai visibile.
   function ibanDisplay(){
     if(!isCausaleChecked()) return '•••• •••• •••• •••• •••• ••••';
     return isIbanUnlocked() ? PAY_IBAN : '•••• •••• •••• •••• •••• ••••';
@@ -297,7 +296,6 @@
     const depositCents=payment.value==='deposit'?Math.round(stayCents*.20):0;
     lastBaseTotalCents = valid ? baseTotalCents : 0;
     lastDepositCents = valid ? depositCents : 0;
-    // Detrazione ricarica: solo se spunta la casella solo struttura
     const accontoForDeduct = (topupChosenCents !== null) ? topupChosenCents : depositCents;
     const totalCents = valid && isOwnerDeductChecked() ? Math.max(0, baseTotalCents - accontoForDeduct) : (valid ? baseTotalCents : 0);
     lastTotalCents = totalCents;
@@ -320,7 +318,6 @@
     if (document.getElementById('welcome-total')) text('welcome-total',euros(welcomeCents/100));
     if (document.getElementById('transfer-total')) text('transfer-total',euros(transferCents/100));
     text('discount-total',`−${euros(discountCents/100)}`);text('grand-total',euros(totalCents/100));
-    // Riga detrazione visibile in Il tuo soggiorno
     let deductRow = document.getElementById('deduct-recharge-row');
     if(!deductRow && document.getElementById('grand-total')){
       const gt = document.getElementById('grand-total');
@@ -588,21 +585,19 @@
   function buildConfirmMessage(){
     const b = update();
     const acc = currentAccontoCents();
-    const saldo = Math.max(0, lastTotalCents - 0); // lastTotalCents è già detratto se spunta struttura
-    const lines = [GREETING];
+    const lines = [];
+    // Senza saluto Buongiorno...
     lines.push(`Nome: ${val(clientFirst)}`);
     lines.push(`Cognome: ${val(clientLast)}`);
     if(checkin && checkin.value) lines.push(`Check-in: ${fmtDate(checkin.value)} · Orario di arrivo: ${b.arrivalTime || '14:00'}`);
     if(checkout && checkout.value) lines.push(`Check-out: ${fmtDate(checkout.value)} · entro le 10:30`);
     if(room) lines.push(`Camera: ${t(rooms[room.value].name)}`);
     lines.push(`Totale preventivo base: ${euros(lastBaseTotalCents/100)}`);
-    lines.push(`Importo ricaricato ricevuto (Very ${PAY_PHONE_VERY}): ${euros(acc/100)}`);
-    lines.push(`Detrazione ricarica: −${euros(acc/100)}`);
-    lines.push(`Totale aggiornato dopo detrazione: ${euros(lastTotalCents/100)}`);
-    lines.push(`Saldo versato: ${euros(Math.max(0, lastTotalCents - 0)/100)}`);
-    lines.push(`Causale: ${CAUSALE}`);
+    lines.push(`Importo ricaricato ricevuto: ${euros(acc/100)}`);
+    // Eliminati: Detrazione ricarica, Totale aggiornato dopo detrazione, Saldo versato, Causale
+    lines.push(`Saldo da versare in contanti in struttura: ${euros(lastTotalCents/100)}`);
     lines.push('');
-    lines.push('Conferma: abbiamo ricevuto la ricarica. Il preventivo è aggiornato con la detrazione dell’importo ricaricato come sopra. Grazie!');
+    lines.push('Conferma: abbiamo ricevuto la ricarica. Ci reinvii su whatsapp il preventivo aggiornato con la detrazione dell’importo ricaricato come sopra. Grazie!');
     return lines.join('\n');
   }
   function injectPaymentSection(){
@@ -644,7 +639,7 @@
         </div>
         <div class="pay-card">
           <h3>📱 Acconto con ricarica telefonica — Gestore Very</h3>
-          <p style="font-size:.9em;margin:0 0 8px">Invia l'acconto con ricarica telefonica al numero della struttura, gestore <b>Very</b>.</p>
+          <p style="font-size:.9em;margin:0 0 8px">Invia l'acconto con ricarica telefonica al numero della struttura, gestore Very. Dopo ricevuto il Gestore vi aggiornerà il preventivo e potrete reinviarci su whatsapp la nuova richiesta aggiornata con la detrazione al fine della definitiva conferma.</p>
           <div class="pay-row"><span>Numero struttura - Very</span><b>${PAY_PHONE_VERY}</b></div>
           <div class="pay-row"><span>Gestore</span><b>Very</b></div>
           <div class="pay-row"><span>Totale preventivo</span><b id="pay-total-preview-topup">—</b></div>
@@ -720,7 +715,6 @@
       if(!sel) return;
       if(sel.value === 'custom'){ const v = custom ? Number(custom.value) : 0; topupChosenCents = v > 0 ? Math.round(v*100) : null; }
       else if(sel.value){
-        // Tornando a scegliere una ricarica dalla tendina, azzera il personalizzato
         if(custom) custom.value = '';
         topupChosenCents = Math.round(Number(sel.value)*100);
       }
@@ -740,7 +734,6 @@
       const name = sec.querySelector('#pay-topup-name');
       const msgEl = sec.querySelector('#pay-topup-msg');
       const acconto = currentAccontoCents();
-      const saldo = Math.max(0, lastTotalCents - 0);
       if(!lastBaseTotalCents){ if(msgEl) msgEl.textContent = 'Prima fai il preventivo sopra: Totale preventivo non ancora calcolato.'; return; }
       if(!causaleCb || !causaleCb.checked){ if(msgEl) msgEl.textContent = 'Spunta la casella causale “rimborso spese amministrazione”.'; causaleCb?.focus(); return; }
       const lines = [GREETING, `Vorrei inviare l'acconto con ricarica telefonica - gestore Very.`, `Numero struttura Very: ${PAY_PHONE_VERY}`, `Causale: ${CAUSALE}`, `Totale preventivo: ${euros(lastBaseTotalCents/100)}`, `Acconto 20% · sconto 20% - importo scelto: ${euros(acconto/100)}`, `Saldo versato: ${euros(Math.max(0, lastBaseTotalCents - acconto)/100)}`, `Nome e Cognome: ${name ? (name.value.trim() || (val(clientFirst) + ' ' + val(clientLast)).trim() || '-') : '-'}`];
@@ -751,11 +744,9 @@
       window.open(href, '_blank', 'noopener,noreferrer');
       if(msgEl){ msgEl.style.color = '#0a7a2f'; msgEl.textContent = 'WhatsApp aperto con richiesta ricarica pronta.'; }
     });
-    // Tasto conferma ricarica ricevuta: stesso messaggio cliente aggiornato con detrazione
     sec.querySelector('#pay-confirm-copy')?.addEventListener('click', async ()=>{
       const msgEl = sec.querySelector('#pay-topup-msg');
       const preview = sec.querySelector('#pay-confirm-preview');
-      // Assicura che la detrazione sia attiva per il messaggio di conferma
       const deductCb = document.getElementById('owner-deduct-recharge');
       if(deductCb && !deductCb.checked){ deductCb.checked = true; update(); }
       const msg = buildConfirmMessage();
