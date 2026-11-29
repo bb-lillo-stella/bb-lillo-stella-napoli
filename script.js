@@ -162,7 +162,7 @@
       return;
     }
     if(!b.valid||!form.reportValidity())return;
-    const lines=[t('Buongiorno. Vorrei richiedere disponibilità al B&B Lillo - Stella per soggiornare.'),`${t('Camera')}: ${t(b.r.name)}`,`${t('Check-in')}: ${fmtDate(checkin.value)} · ${t('Orario di arrivo')}: ${b.arrivalTime}`,`${t('Check-out')}: ${fmtDate(checkout.value)} · entro le 10:30`,t('Soggiorno: {n} · Ospiti: {g}',{n:b.nights,g:b.count}),`${t('Camera')}: ${euros(b.roomCents/100)}`];
+    const lines=['Buongiorno. Vorrei richiedere disponibilità al B&B Lillo - Stella per soggiornare.',`${t('Camera')}: ${t(b.r.name)}`,`${t('Check-in')}: ${fmtDate(checkin.value)} · ${t('Orario di arrivo')}: ${b.arrivalTime}`,`${t('Check-out')}: ${fmtDate(checkout.value)} · entro le 10:30`,t('Soggiorno: {n} · Ospiti: {g}',{n:b.nights,g:b.count}),`${t('Camera')}: ${euros(b.roomCents/100)}`];
     if(b.extraCents)lines.push(`${t('Supplemento terzo ospite')}: ${euros(b.extraCents/100)}`);
     if(b.discountCents)lines.push(`${t('Sconto')}: −${euros(b.discountCents/100)}`);
     if(b.holidayCents)lines.push(`${t('Supplemento festività')}: ${euros(b.holidayCents/100)} (${b.holidayNights} × ${euros(5)})`);
@@ -171,7 +171,7 @@
     if(b.transferCents)lines.push(`${t('Trasferimento aeroporto')}: ${euros(b.transferCents/100)}`);
     lines.push(`${t('Totale')}: ${euros(b.totalCents/100)}`,`${t('Modalità di pagamento')}: ${t(paymentNames[payment.value])}`);
     if(payment.value==='deposit')lines.push(t("Acconto indicativo: {deposit}. Saldo all'arrivo: {balance}, tassa inclusa.",{deposit:euros(b.depositCents/100),balance:euros((b.totalCents-b.depositCents)/100)}));
-    lines.push(t('Gli sconti si applicano al soggiorno camera e al supplemento terzo ospite; la tassa di soggiorno resta separata. Se scelta l\'opzione, l\'acconto indicativo è il 20% del soggiorno scontato. Modalità di versamento e importi da confermare con la struttura.'));
+    lines.push('Gli sconti si applicano al soggiorno camera e al supplemento terzo ospite; la tassa di soggiorno resta separata. Se scelta l\'opzione, l\'acconto indicativo è il 20% del soggiorno scontato. Modalità di versamento e importi da confermare con la struttura.');
     lines.push('', '--- PRENOTA diretto - NOTE cliente ---', `Nome: ${val(clientFirst)}`, `Cognome: ${val(clientLast)}`);
     if(val(clientNat)) lines.push(`Nazionalità: ${val(clientNat)}`);
     if(val(clientCity)) lines.push(`a) Città di residenza: ${val(clientCity)}`);
