@@ -46,8 +46,42 @@
   const text = (id,value) => {const el=document.getElementById(id); if(el) el.textContent=value;};
   const val = el => el ? el.value.trim() : '';
   const GREETING = 'Buongiorno. Vorrei richiedere disponibilità al B&B Lillo - Stella per soggiornare.';
-  // Sicurezza: qualsiasi messaggio WhatsApp che inizia con Ciao! viene corretto in Buongiorno.
-  function fixGreeting(msg){ return msg.replace(/^Ciao! Vorrei richiedere disponibilità[^\n]*/i, GREETING).replace(/^Ciao![^\n]*\n/i, GREETING + '\n'); }
+  function fixGreeting(msg){
+    if(!msg) return msg;
+    let out = msg;
+    // Rimuove qualsiasi inizio con Ciao! e lo sostituisce con Buongiorno.
+    out = out.replace(/^\s*Ciao![^\n]*(\n|$)/i, GREETING + '\n');
+    out = out.replace(/^\s*Ciao!/i, GREETING);
+    return out;
+  }
+  function fixWaUrl(url){
+    try{
+      if(typeof url !== 'string' || !url.includes('wa.me')) return url;
+      const u = new URL(url, location.href);
+      const raw = u.searchParams.get('text');
+      if(!raw) return url;
+      let decoded = raw;
+      try{ decoded = decodeURIComponent(raw); }catch(_){}
+      if(!/^Ciao!/i.test(decoded.trim()) && !decoded.includes('Ciao! Vorrei')) return url;
+      const fixed = fixGreeting(decoded);
+      u.searchParams.set('text', fixed);
+      return u.toString();
+    }catch(_){ return url; }
+  }
+  // Intercetta TUTTE le aperture WhatsApp: window.open, location.href, click su link
+  if(!window.__waGreetingPatched){
+    window.__waGreetingPatched = true;
+    const origOpen = window.open.bind(window);
+    window.open = function(url, ...rest){ return origOpen(fixWaUrl(url), ...rest); };
+    document.addEventListener('click', (e)=>{
+      const a = e.target.closest && e.target.closest('a[href*="wa.me"]');
+      if(a && a.href){
+        const fixed = fixWaUrl(a.href);
+        if(fixed !== a.href) a.href = fixed;
+      }
+    }, true);
+  }
+
   function hasClientName(){ return !!(clientFirst && clientLast && val(clientFirst) && val(clientLast)); }
   function syncWelcomeFromArrival(){
     if(!arrival || !welcome) return;
@@ -188,80 +222,85 @@
     if(status) status.append(document.createTextNode(' '+t('Se WhatsApp non si apre, usa questo link.')+' '),link);
   });
 
-  // ============ PREVENTIVO USE-DAY ============
-  // Nome e Cognome obbligatori anche qui + saluto Buongiorno. senza Ciao!
-  // Cerca il modulo USE-DAY con vari ID possibili, altrimenti usa i campi principali
-  const useDayForm = document.querySelector('#use-day-form, #useday-form, #useDayForm, form[data-use-day], #preventivo-use-day');
-  const useDayFirst = document.querySelector('#use-day-firstname, #useday-firstname, #use-day-client-firstname, #use-day-name');
-  const useDayLast = document.querySelector('#use-day-lastname, #useday-lastname, #use-day-client-lastname, #use-day-surname');
-  const useDaySend = document.querySelector('#use-day-send, #useday-send, #send-use-day, #use-day-submit');
-  const useDayError = document.querySelector('#use-day-error, #useday-error, #use-day-client-error');
-  const useDayStatus = document.querySelector('#use-day-status, #useday-status');
-
-  function useDayHasName(){
-    const f = useDayFirst || clientFirst;
-    const l = useDayLast || clientLast;
-    return !!(f && l && val(f) && val(l));
-  }
-  function useDayCheck(){
-    const has = useDayHasName();
-    if(useDayError) useDayError.hidden = has;
-    if(useDaySend) useDaySend.disabled = !has;
-    // Rende obbligatori gli input anche a livello HTML
-    [useDayFirst, useDayLast, clientFirst, clientLast].forEach(el=>{ if(el) el.required = true; });
-    return has;
-  }
-  function useDayFixSubmit(e){
-    // Se il modulo USE-DAY esiste, blocca se mancano Nome/Cognome
-    if(!useDayHasName()){
-      e.preventDefault(); e.stopPropagation();
-      if(useDayError) useDayError.hidden = false;
-      const f = useDayFirst || clientFirst;
-      const l = useDayLast || clientLast;
-      if(f && !val(f)) f.focus(); else if(l) l.focus();
-      if(useDayStatus) useDayStatus.textContent = 'Inserisci Nome e Cognome per effettuare il preventivo USE-DAY.';
-      return false;
+  // ============ PREVENTIVO USE-DAY - BLOCCO UNIVERSALE ============
+  // Trova la sezione USE-DAY anche se gli ID sono diversi: cerca per testo USE-DAY
+  function findUseDayScope(){
+    const all = Array.from(document.querySelectorAll('section, div, form, article'));
+    for(const el of all){
+      const txt = (el.textContent || '').toUpperCase();
+      if(txt.includes('USE-DAY') || txt.includes('USE DAY') || txt.includes('USEDAY')){
+        // Prendi il contenitore più piccolo che contiene USE-DAY + un bottone
+        if(el.querySelector('button, input[type="submit"], a')) return el;
+      }
     }
-    // Se il messaggio USE-DAY viene costruito da un altro script con Ciao!, lo correggiamo
-    // intercettando l'apertura WhatsApp nei prossimi 500ms
-    const origOpen = window.open;
-    let patched = false;
-    if(!window.__useDayPatched){
-      window.__useDayPatched = true;
-      window.open = function(url, ...rest){
-        if(typeof url === 'string' && url.includes('wa.me')){
-          try{
-            const u = new URL(url);
-            const txt = u.searchParams.get('text') || '';
-            const decoded = decodeURIComponent(txt);
-            if(/^Ciao!/i.test(decoded.trim())){
-              const fixed = fixGreeting(decoded);
-              u.searchParams.set('text', fixed);
-              url = u.toString();
-            }
-          }catch(_){}
-        }
-        return origOpen.call(window, url, ...rest);
-      };
+    return document.querySelector('#use-day-form, #useday-form, form[data-use-day]');
+  }
+  function findNameFields(scope){
+    if(!scope) scope = document;
+    // 1) per ID / name
+    let first = scope.querySelector('#use-day-firstname, #useday-firstname, [name*="use-day-first"], [name*="firstname"], [name*="nome"], [id*="firstname"], [id*="first-name"]');
+    let last = scope.querySelector('#use-day-lastname, #useday-lastname, [name*="use-day-last"], [name*="lastname"], [name*="cognome"], [id*="lastname"], [id*="last-name"]');
+    // 2) per placeholder / label
+    if(!first || !last){
+      const inputs = Array.from(scope.querySelectorAll('input[type="text"], input:not([type])'));
+      for(const inp of inputs){
+        const hay = ((inp.placeholder||'') + ' ' + (inp.name||'') + ' ' + (inp.id||'') + ' ' + ((inp.closest('label')?.textContent||'') + ' ' + (document.querySelector(`label[for="${inp.id}"]`)?.textContent||''))).toLowerCase();
+        if(!first && (hay.includes('nome') && !hay.includes('cognome'))) first = inp;
+        if(!last && hay.includes('cognome')) last = inp;
+      }
+    }
+    // 3) fallback: campi principali
+    if(!first) first = clientFirst;
+    if(!last) last = clientLast;
+    return {first, last};
+  }
+  function blockUseDayIfNoName(e){
+    const target = e.target;
+    const btn = target.closest ? target.closest('button, input[type="submit"], a, [role="button"]') : null;
+    const formEl = target.closest ? target.closest('form') : null;
+    const scope = findUseDayScope();
+    const inUseDay = (scope && scope.contains(target)) || (btn && /use-day|useday|use day/i.test(btn.textContent + ' ' + btn.id + ' ' + btn.className)) || (formEl && /use-day|useday/i.test(formEl.id + ' ' + formEl.className));
+    if(!inUseDay) return false;
+    const {first, last} = findNameFields(scope);
+    // Rendi obbligatori
+    if(first) first.required = true;
+    if(last) last.required = true;
+    if(first && last && val(first) && val(last)) return false;
+    // Blocca tutto: submit, click, apertura WhatsApp
+    e.preventDefault();
+    e.stopPropagation();
+    if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+    const missing = (first && !val(first)) ? first : last;
+    if(missing){
+      missing.focus();
+      missing.reportValidity && missing.reportValidity();
+      missing.style.outline = '2px solid #c00';
+      setTimeout(()=>{ missing.style.outline=''; }, 2000);
+      // Messaggio di errore visibile vicino al pulsante
+      let err = scope ? scope.querySelector('[data-use-day-error]') : null;
+      if(!err && scope){
+        err = document.createElement('p');
+        err.setAttribute('data-use-day-error','');
+        err.style.color = '#c00';
+        err.style.fontWeight = '700';
+        err.textContent = 'Inserisci Nome e Cognome per effettuare il preventivo USE-DAY.';
+        (btn ? btn.parentElement : scope).appendChild(err);
+      }
+      if(err) err.hidden = false;
     }
     return true;
   }
-  // Applica il controllo a tutti i form USE-DAY trovati
-  [useDayForm, useDaySend].forEach(el=>{
-    if(!el) return;
-    el.addEventListener('click', useDayCheck, true);
-    el.addEventListener('submit', useDayFixSubmit, true);
-  });
-  [useDayFirst, useDayLast, clientFirst, clientLast].forEach(el=>{
-    if(!el) return;
-    el.addEventListener('input', useDayCheck);
-    el.addEventListener('change', useDayCheck);
-  });
-  // Se il modulo USE-DAY condivide lo stesso form del preventivo principale, il controllo sopra basta.
-  // Se invece il pulsante USE-DAY è un bottone fuori dal form, lo agganciamo comunque:
-  document.querySelectorAll('[data-use-day-submit], .use-day-submit, .send-use-day').forEach(btn=>{
-    btn.addEventListener('click', useDayFixSubmit, true);
-  });
-  useDayCheck();
+  // Capture = gira PRIMA di tutti gli altri handler, quindi blocca davvero il pulsante
+  document.addEventListener('click', blockUseDayIfNoName, true);
+  document.addEventListener('submit', blockUseDayIfNoName, true);
+  // Aggiorna required anche quando scrivi
+  document.addEventListener('input', ()=>{
+    const scope = findUseDayScope();
+    if(!scope) return;
+    const {first, last} = findNameFields(scope);
+    if(first) first.required = true;
+    if(last) last.required = true;
+  }, true);
+
   update();
 })();
