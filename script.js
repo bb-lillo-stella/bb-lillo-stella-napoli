@@ -63,19 +63,69 @@
     out = out.replace(/^\s*Buongiorno\.[^\n]*\n?/i, '');
     return out;
   }
-  // ===== ELIMINA SOLO "Detrazione ricarica ricevuta" DALLA BANDA SCURA =====
   function removeDeductRowFromDarkBand(){
     const row = document.getElementById('deduct-recharge-row');
     if(row) row.remove();
-    // Sicurezza: elimina qualsiasi riga con quella didascalia dentro la banda scura / Il tuo soggiorno
     document.querySelectorAll('div, li, p, span').forEach(el=>{
       if(/^\s*Detrazione ricarica ricevuta\s*/i.test(el.textContent || '') && el.children.length <= 2){
         const inStay = el.closest('form') || el.textContent.length < 80;
         if(inStay && /Detrazione ricarica ricevuta/i.test(el.textContent || '')){
-          // Rimuovi solo se è la riga della detrazione, non il messaggio di conferma
           if(!/Conferma:|Totale preventivo base/i.test(el.textContent || '')) el.remove();
         }
       }
+    });
+  }
+  // ===== AGGIUNGI "aria condizionata" a Rossa n.3 e Balcone n.1 =====
+  function addACToRooms(){
+    const targets = [
+      /Camera Rossa Matrimoniale n\.?\s*3/i,
+      /Camera Matrimoniale armadio rosso e balcone n\.?\s*1/i,
+      /armadio rosso e balcone n\.?\s*1/i,
+      /Matrimoniale n\.?\s*3/i
+    ];
+    const cards = new Set();
+    // Trova i blocchi / card che contengono il nome di una di quelle due camere
+    document.querySelectorAll('h1,h2,h3,h4,h5,h6,p,span,li,div,article,section').forEach(el=>{
+      const txt = el.textContent || '';
+      if(txt.length > 400) return;
+      if(targets.some(re=>re.test(txt))){
+        // Sali fino al contenitore card
+        let card = el;
+        for(let i=0;i<5 && card.parentElement;i++){
+          card = card.parentElement;
+          if(/card|room|camera|item|col|grid|box/i.test(card.className || '') || card.tagName === 'ARTICLE' || card.tagName === 'SECTION') break;
+        }
+        // Se il contenitore contiene anche la Single, scartalo (è un elenco generale)
+        if(/uso misto|Single n\.?\s*2/i.test(card.textContent || '') && !/Camera Rossa/i.test(card.textContent || '')) return;
+        cards.add(card);
+      }
+    });
+    cards.forEach(card=>{
+      if(!card || !card.isConnected) return;
+      if(/aria condizionata/i.test(card.textContent || '')) return;
+      // 1) Se c'è una lista servizi, aggiungi un <li>
+      const ul = card.querySelector('ul');
+      if(ul){
+        const li = document.createElement('li');
+        li.textContent = 'aria condizionata';
+        li.setAttribute('data-ac-added','1');
+        ul.appendChild(li);
+        return;
+      }
+      // 2) Altrimenti aggiungi alla descrizione / paragrafo più lungo della card
+      const paras = Array.from(card.querySelectorAll('p, span, li, div')).filter(p=> (p.textContent||'').trim().length > 20 && p.children.length <= 2);
+      if(paras.length){
+        const p = paras[paras.length-1];
+        const sep = /[.,;]\s*$/.test(p.textContent.trim()) ? ' ' : ', ';
+        p.textContent = p.textContent.trim() + sep + 'aria condizionata';
+        p.setAttribute('data-ac-added','1');
+        return;
+      }
+      // 3) Fallback: aggiungi un paragrafo alla card
+      const p = document.createElement('p');
+      p.textContent = 'aria condizionata';
+      p.setAttribute('data-ac-added','1');
+      card.appendChild(p);
     });
   }
   function fixTopBlueBand(){
@@ -120,6 +170,7 @@
     while(walker.nextNode()) nodes.push(walker.currentNode);
     for(const node of nodes){
       if(!node.nodeValue || !/aria condizionata/i.test(node.nodeValue)) continue;
+      if(node.parentElement && node.parentElement.getAttribute('data-ac-added') === '1') continue;
       let el = node.parentElement;
       let scopeText = '';
       let hops = 0;
@@ -133,10 +184,11 @@
       }
     }
     document.querySelectorAll('li, span, p, div').forEach(el=>{
+      if(el.getAttribute('data-ac-added') === '1') return;
       if(!/^\s*aria condizionata\s*\.?\s*$/i.test(el.textContent || '')) return;
       let scope = el, txt = '', hops = 0;
       while(scope && hops < 6){ txt += ' ' + (scope.textContent || ''); scope = scope.parentElement; hops++; }
-      if(/uso misto|Single n\.?\s*2/i.test(txt)) el.style.display = 'none';
+      if(/uso misto|Single n\.?\s*2/i.test(txt) && !/Camera Rossa|balcone n\.?\s*1/i.test(txt)) el.style.display = 'none';
     });
   }
   function isCausaleChecked(){
@@ -520,7 +572,6 @@
   function update() {
     if(!form) return {};
     syncWelcomeFromArrival();
-    // NON ricreare mai la riga Detrazione nella banda scura
     removeDeductRowFromDarkBand();
     const today = dateString(new Date());
     if(checkin) checkin.min = today;
@@ -571,7 +622,6 @@
     if (document.getElementById('welcome-total')) text('welcome-total',euros(welcomeCents/100));
     if (document.getElementById('transfer-total')) text('transfer-total',euros(transferCents/100));
     text('discount-total',`−${euros(discountCents/100)}`);text('grand-total',euros(totalCents/100));
-    // Niente riga "Detrazione ricarica ricevuta" nella banda scura - solo Totale
     removeDeductRowFromDarkBand();
     text('deposit-summary',valid&&payment.value==='deposit'?t("Acconto indicativo: {deposit}. Saldo all'arrivo: {balance}, tassa inclusa.",{deposit:euros(depositCents/100),balance:euros((totalCents-depositCents)/100)}):'');
     if(error){ error.hidden=!invalid; error.textContent=invalid?t('Le date non sono valide. Il check-in non può essere nel passato e il check-out deve essere dopo il check-in.'):''; }
@@ -1010,10 +1060,11 @@
   injectOwnerDeduct();
   injectNightsSelect();
   stripACForSingola();
+  addACToRooms();
   fixTopBlueBand();
   removePaymentConditions();
   removeDeductRowFromDarkBand();
-  setTimeout(()=>{ injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); update(); }, 500);
-  setTimeout(()=>{ renameGalleryTo05(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); }, 1500);
+  setTimeout(()=>{ injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); update(); }, 500);
+  setTimeout(()=>{ renameGalleryTo05(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); }, 1500);
   update();
 })();
