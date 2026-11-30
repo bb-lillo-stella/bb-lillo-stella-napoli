@@ -75,7 +75,6 @@
       }
     });
   }
-  // ===== AGGIUNGI "aria condizionata" a Rossa n.3 e Balcone n.1 =====
   function addACToRooms(){
     const targets = [
       /Camera Rossa Matrimoniale n\.?\s*3/i,
@@ -84,18 +83,15 @@
       /Matrimoniale n\.?\s*3/i
     ];
     const cards = new Set();
-    // Trova i blocchi / card che contengono il nome di una di quelle due camere
     document.querySelectorAll('h1,h2,h3,h4,h5,h6,p,span,li,div,article,section').forEach(el=>{
       const txt = el.textContent || '';
       if(txt.length > 400) return;
       if(targets.some(re=>re.test(txt))){
-        // Sali fino al contenitore card
         let card = el;
         for(let i=0;i<5 && card.parentElement;i++){
           card = card.parentElement;
           if(/card|room|camera|item|col|grid|box/i.test(card.className || '') || card.tagName === 'ARTICLE' || card.tagName === 'SECTION') break;
         }
-        // Se il contenitore contiene anche la Single, scartalo (è un elenco generale)
         if(/uso misto|Single n\.?\s*2/i.test(card.textContent || '') && !/Camera Rossa/i.test(card.textContent || '')) return;
         cards.add(card);
       }
@@ -103,7 +99,6 @@
     cards.forEach(card=>{
       if(!card || !card.isConnected) return;
       if(/aria condizionata/i.test(card.textContent || '')) return;
-      // 1) Se c'è una lista servizi, aggiungi un <li>
       const ul = card.querySelector('ul');
       if(ul){
         const li = document.createElement('li');
@@ -112,7 +107,6 @@
         ul.appendChild(li);
         return;
       }
-      // 2) Altrimenti aggiungi alla descrizione / paragrafo più lungo della card
       const paras = Array.from(card.querySelectorAll('p, span, li, div')).filter(p=> (p.textContent||'').trim().length > 20 && p.children.length <= 2);
       if(paras.length){
         const p = paras[paras.length-1];
@@ -121,13 +115,13 @@
         p.setAttribute('data-ac-added','1');
         return;
       }
-      // 3) Fallback: aggiungi un paragrafo alla card
       const p = document.createElement('p');
       p.textContent = 'aria condizionata';
       p.setAttribute('data-ac-added','1');
       card.appendChild(p);
     });
   }
+  // ===== BANDA BLU: SOLO sostituzione mirata di quella frase =====
   function fixTopBlueBand(){
     const OLD_RE = /Prenota diretto\s*✦\s*Senza commissioni\s*✦\s*Napoli/i;
     const NEW_TEXT = '✦ Prenota diretto e Senza commissioni a Napoli centro (piazza Carlo 3°) ✦';
@@ -140,12 +134,14 @@
     for(const n of nodes){
       if(!n.nodeValue || !OLD_RE.test(n.nodeValue)) continue;
       const parent = n.parentElement;
-      if(parent && parent.closest('script, style, #payment-section-04')) continue;
+      // Non toccare script/style, pagamento e banda scura
+      if(parent && parent.closest('script, style, #payment-section-04, #deduct-recharge-row')) continue;
       n.nodeValue = n.nodeValue.replace(OLD_RE, NEW_TEXT);
       done = true;
     }
     return done;
   }
+  // ===== ELIMINA SOLO "Condizioni di pagamento" =====
   function removePaymentConditions(){
     const candidates = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,p,a,button,li,span,summary'));
     for(const el of candidates){
