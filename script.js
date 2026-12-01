@@ -67,90 +67,83 @@
     const row = document.getElementById('deduct-recharge-row');
     if(row) row.remove();
   }
+  // ===== CORRETTO: 1 sola "Aria condizionata" in lista, stessa formattazione Camera 2 =====
   function addACToRooms(){
-    const targets = [/Camera Rossa Matrimoniale n\.?\s*3/i,/Camera Matrimoniale armadio rosso e balcone n\.?\s*1/i,/armadio rosso e balcone n\.?\s*1/i,/Matrimoniale n\.?\s*3/i];
-    const cards = new Set();
-    document.querySelectorAll('h1,h2,h3,h4,h5,h6,p,span,li,div,article,section').forEach(el=>{
-      const txt = el.textContent || '';
-      if(txt.length > 400) return;
-      if(targets.some(re=>re.test(txt))){
-        let card = el;
-        for(let i=0;i<5 && card.parentElement;i++){
-          card = card.parentElement;
-          if(/card|room|camera|item|col|grid|box/i.test(card.className || '') || card.tagName === 'ARTICLE' || card.tagName === 'SECTION') break;
+    document.querySelectorAll('article.room').forEach(card=>{
+      const title = (card.querySelector('h3')?.textContent || '');
+      const isRoom3 = /Matrimoniale n\.?\s*3/i.test(title);
+      const isRoom1 = /balcone n\.?\s*1/i.test(title);
+      const isRoom2 = /Single n\.?\s*2/i.test(title);
+      // 1) Pulisci "aria condizionata" dal prezzo / intestazione (era quella accanto a 40€ e 35€)
+      card.querySelectorAll('.room-heading p, .room-heading strong, .room-heading small, .room-heading span').forEach(el=>{
+        if(/aria condizionata/i.test(el.textContent || '')){
+          el.textContent = (el.textContent || '').replace(/,?\s*aria condizionata\.?/gi, '').replace(/\s{2,}/g,' ').trim();
         }
-        if(/uso misto|Single n\.?\s*2/i.test(card.textContent || '') && !/Camera Rossa/i.test(card.textContent || '')) return;
-        cards.add(card);
-      }
-    });
-    cards.forEach(card=>{
-      if(!card || !card.isConnected) return;
-      if(/aria condizionata/i.test(card.textContent || '')) return;
+      });
+      // Togli eventuali paragrafi / span "aria condizionata" fuori dalla lista
+      card.querySelectorAll('p, span, div').forEach(el=>{
+        if(el.closest('ul')) return;
+        if(el.closest('.room-heading')) return;
+        if(el.children.length === 0 && /^\s*aria condizionata\s*\.?\s*$/i.test(el.textContent || '')){
+          el.remove();
+        }
+      });
+      // Togli eventuali <li> duplicati aggiunti dal vecchio script fuori dalla lista principale
       const ul = card.querySelector('ul');
-      if(ul){ const li = document.createElement('li'); li.textContent = 'aria condizionata'; li.setAttribute('data-ac-added','1'); ul.appendChild(li); return; }
-      const paras = Array.from(card.querySelectorAll('p, span, li, div')).filter(p=> (p.textContent||'').trim().length > 20 && p.children.length <= 2);
-      if(paras.length){ const p = paras[paras.length-1]; const sep = /[.,;]\s*$/.test(p.textContent.trim()) ? ' ' : ', '; p.textContent = p.textContent.trim() + sep + 'aria condizionata'; p.setAttribute('data-ac-added','1'); return; }
-      const p = document.createElement('p'); p.textContent = 'aria condizionata'; p.setAttribute('data-ac-added','1'); card.appendChild(p);
+      if(!ul) return;
+      const acItems = Array.from(ul.querySelectorAll('li')).filter(li=>/aria condizionata/i.test(li.textContent || ''));
+      if(isRoom2){
+        acItems.forEach(li=>li.remove());
+        return;
+      }
+      if(isRoom3 || isRoom1){
+        // Tieni solo la prima, cancella i duplicati
+        acItems.slice(1).forEach(li=>li.remove());
+        if(acItems.length === 0){
+          const li = document.createElement('li');
+          li.textContent = 'Aria condizionata';
+          ul.prepend(li);
+        } else {
+          // Stessa formattazione della Camera 2: testo esatto e in cima alla lista
+          acItems[0].textContent = 'Aria condizionata';
+          ul.prepend(acItems[0]);
+        }
+      }
     });
   }
-  // ===== BANDA BLU - RISCRITTURA TOTALE, STELLE SOLO ALL'INIZIO E ALLA FINE =====
+  // ===== BANDA BLU - SICURA: se index.html è già corretto non tocca niente =====
   function fixTopBlueBand(){
     const NEW_TEXT = '✦ Prenota diretto e Senza commissioni a Napoli centro (piazza Carlo 3°) ✦';
-    if(document.body.textContent.includes('piazza Carlo 3°')){
-      // Se esiste già ma con stelle in mezzo, correggilo comunque
-      const bad = Array.from(document.querySelectorAll('body *')).filter(el=>el.children.length===0 && /Prenota diretto.*piazza Carlo/i.test(el.textContent||''));
-      bad.forEach(el=>{ el.textContent = NEW_TEXT; });
-      // Se il testo è in un contenitore con figli, correggi il contenitore più piccolo che contiene tutta la frase
-      const containers = Array.from(document.querySelectorAll('div, p, span, header, section')).filter(el=>/Prenota diretto/i.test(el.textContent||'') && /piazza Carlo/i.test(el.textContent||'') && (el.textContent||'').trim().length < 200);
-      containers.forEach(el=>{ if(el.textContent.trim() !== NEW_TEXT) el.textContent = NEW_TEXT; });
-      if(document.body.textContent.includes(NEW_TEXT)) return true;
+    // Se la banda è già corretta come nel tuo index.html, non fare niente
+    const ribbon = document.querySelector('.ribbon');
+    if(ribbon && ribbon.textContent.includes('Prenota diretto e Senza commissioni a Napoli centro (piazza Carlo 3°)')){
+      return true;
     }
-    // Caso vecchio: "Prenota diretto ✦ Senza commissioni ✦ Napoli"
-    // Trova il contenitore più piccolo che contiene TUTTA la frase vecchia
-    const candidates = Array.from(document.querySelectorAll('div, p, span, header, section, a, li')).filter(el=>{
-      const txt = (el.textContent||'');
-      return /Prenota diretto/i.test(txt) && /Senza commissioni/i.test(txt) && /Napoli/i.test(txt) && txt.trim().length < 200;
-    });
-    // Prendi solo i più piccoli (non i genitori grandi)
-    candidates.sort((a,b)=> (a.textContent||'').length - (b.textContent||'').length);
+    // Solo caso vecchio: sostituisci solo quel pezzo, mai tutto il contenitore
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const nodes = []; let node;
+    while(node = walker.nextNode()) nodes.push(node);
     let done = false;
-    for(const el of candidates){
-      if(el.closest('script, style, #payment-section-04')) continue;
-      // Evita body / contenitori enormi
-      if((el.textContent||'').trim().length > 200) continue;
-      el.textContent = NEW_TEXT;
+    for(const n of nodes){
+      if(!n.nodeValue || !/Prenota diretto\s*✦\s*Senza commissioni\s*✦\s*Napoli/i.test(n.nodeValue)) continue;
+      if(n.parentElement && n.parentElement.closest('script, style, #payment-section-04')) continue;
+      n.nodeValue = n.nodeValue.replace(/Prenota diretto\s*✦\s*Senza commissioni\s*✦\s*Napoli/i, NEW_TEXT);
       done = true;
-      break;
-    }
-    if(!done){
-      // Fallback: sostituzione sui nodi testo
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      const nodes = []; let node;
-      while(node = walker.nextNode()) nodes.push(node);
-      for(const n of nodes){
-        if(!n.nodeValue || !/Prenota diretto/i.test(n.nodeValue)) continue;
-        if(n.parentElement && n.parentElement.closest('script, style, #payment-section-04')) continue;
-        n.nodeValue = n.nodeValue.replace(/Prenota diretto\s*✦\s*Senza commissioni\s*✦\s*Napoli/i, NEW_TEXT);
-        if(n.nodeValue.includes(NEW_TEXT)) done = true;
-      }
     }
     return done;
   }
   // ===== ELIMINA "Condizioni di pagamento" - VERSIONE FORTE =====
   function removePaymentConditions(){
-    // 1) Qualsiasi elemento il cui testo contiene quella frase
     const all = Array.from(document.querySelectorAll('a, button, li, p, span, h1, h2, h3, h4, h5, h6, summary, div'));
     for(const el of all){
       if(!el.isConnected) continue;
       if(el.closest('#payment-section-04')) continue;
+      if(el.closest('.ribbon')) continue;
       const txt = (el.textContent || '').trim();
       if(!/condizioni di pagamento/i.test(txt)) continue;
-      // Se è un elemento piccolo (titolo / link / voce), nascondilo
       if(txt.length < 120){
-        // Se è dentro un <details>, nascondi tutto il details
         const det = el.closest('details');
         if(det){ det.style.display = 'none'; continue; }
-        // Se è un titolo di una sezione piccola, nascondi la sezione
         const sec = el.closest('section');
         if(sec && (sec.textContent||'').trim().length < 1200 && /^Condizioni di pagamento/i.test((sec.textContent||'').trim().slice(0,40))){
           sec.style.display = 'none'; continue;
@@ -158,28 +151,22 @@
         el.style.display = 'none';
       }
     }
-    // 2) Se resta un <details> / <section> che contiene solo quella frase come titolo, nascondilo
     document.querySelectorAll('details, section').forEach(el=>{
       if(el.closest('#payment-section-04')) return;
+      if(el.closest('.ribbon')) return;
       const txt = (el.textContent||'').trim();
       if(/^Condizioni di pagamento/i.test(txt) && txt.length < 1200) el.style.display = 'none';
     });
   }
   function stripACForSingola(){
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    const nodes = [];
-    while(walker.nextNode()) nodes.push(walker.currentNode);
-    for(const node of nodes){
-      if(!node.nodeValue || !/aria condizionata/i.test(node.nodeValue)) continue;
-      if(node.parentElement && node.parentElement.getAttribute('data-ac-added') === '1') continue;
-      let scopeText = ''; let scope = node.parentElement; let hops=0;
-      while(scope && hops < 6){ scopeText += ' ' + (scope.textContent || ''); scope = scope.parentElement; hops++; }
-      const isSingola = /uso misto|Matrimoniale Single n\.?\s*2|Single n\.?\s*2/i.test(scopeText);
-      const hasOtherRoom = /Camera Rossa|balcone n\.?\s*1|Matrimoniale n\.?\s*3/i.test(scopeText) && !isSingola;
-      if(isSingola && !hasOtherRoom){
-        node.nodeValue = node.nodeValue.replace(/,?\s*aria condizionata\.?/gi, '').replace(/\s{2,}/g,' ').trim();
-      }
-    }
+    // Ora gestito da addACToRooms(), qui solo sicurezza per la Camera 2
+    document.querySelectorAll('article.room').forEach(card=>{
+      const title = (card.querySelector('h3')?.textContent || '');
+      if(!/Single n\.?\s*2/i.test(title)) return;
+      card.querySelectorAll('ul li').forEach(li=>{
+        if(/aria condizionata/i.test(li.textContent || '')) li.remove();
+      });
+    });
   }
   function isCausaleChecked(){ const cb = document.getElementById('pay-causale-check'); return !!(cb && cb.checked); }
   function isIbanUnlocked(){
@@ -346,7 +333,6 @@
   injectCompactCSS(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand();
   setTimeout(()=>{ injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); update(); }, 500);
   setTimeout(()=>{ renameGalleryTo05(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); }, 1500);
-  // Osserva cambi tardivi del sito e riapplica banda blu + eliminazione condizioni
   try{
     const obs = new MutationObserver(()=>{ fixTopBlueBand(); removePaymentConditions(); });
     obs.observe(document.body, {childList:true, subtree:true});
