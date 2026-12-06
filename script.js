@@ -67,7 +67,6 @@
     const row = document.getElementById('deduct-recharge-row');
     if(row) row.remove();
   }
-  // ===== CORRETTO: 1 sola "Aria condizionata" in lista, stessa formattazione Camera 2 =====
   function addACToRooms(){
     document.querySelectorAll('article.room').forEach(card=>{
       const title = (card.querySelector('h3')?.textContent || '');
@@ -106,7 +105,6 @@
       }
     });
   }
-  // ===== BANDA BLU - SICURA: se index.html è già corretto non tocca niente =====
   function fixTopBlueBand(){
     const NEW_TEXT = '✦ Prenota diretto e Senza commissioni a Napoli centro (piazza Carlo 3°) ✦';
     const ribbon = document.querySelector('.ribbon');
@@ -366,9 +364,9 @@
       }
     }
   }, true);
-  function injectCompactCSS(){ if(document.querySelector('#compact-spacing-css')) return; const s = document.createElement('style'); s.id = 'compact-spacing-css'; s.textContent = ` section{padding-top:16px !important;padding-bottom:16px !important;margin-top:0 !important;margin-bottom:8px !important} section > *:first-child{margin-top:0 !important} section h2, section h3{margin-top:6px !important;margin-bottom:8px !important} section p, section ul, section li{margin-top:4px !important;margin-bottom:4px !important} .section, .container, main > *{margin-bottom:8px !important} #payment-section-04 .pay-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px} @media(max-width:640px){#payment-section-04 .pay-grid{grid-template-columns:1fr}} #payment-section-04 .pay-card{border:1px solid #ddd;border-radius:10px;padding:12px;background:#fff} #payment-section-04 .pay-card h3{margin:0 0 6px;font-size:1.05em} #payment-section-04 .pay-row{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed #eee;font-size:.95em} #payment-section-04 .pay-row b{word-break:break-all} #payment-section-04 button,#payment-section-04 select,#payment-section-04 input{padding:8px 10px;border-radius:8px;border:1px solid #ccc;font-size:.95em} #payment-section-04 .pay-btn{cursor:pointer;background:#111;color:#fff;border:0;font-weight:700;width:100%} #payment-section-04 .pay-btn2{cursor:pointer;background:#fff;color:#111;border:1px solid #111;font-weight:700} #owner-deduct-wrap{display:flex !important;gap:10px !important;align-items:flex-start !important;margin:12px 0 !important;cursor:pointer !important;font-weight:600 !important;line-height:1.4 !important;background:transparent !important;color:inherit !important;border:none !important;padding:0 !important} #owner-deduct-wrap span{font-weight:600 !important;line-height:1.4 !important;color:inherit !important} #owner-deduct-wrap input{width:20px !important;height:20px !important;flex-shrink:0 !important;margin-top:2px !important;accent-color:#000 !important} #deduct-recharge-row{display:none !important} #client-notes, #booking-form{box-sizing:border-box !important;width:100% !important;max-width:100% !important;margin-left:0 !important;margin-right:0 !important} `; document.head.appendChild(s); }
+  function injectCompactCSS(){ if(document.querySelector('#compact-spacing-css')) return; const s = document.createElement('style'); s.id = 'compact-spacing-css'; s.textContent = ` section{padding-top:16px !important;padding-bottom:16px !important;margin-top:0 !important;margin-bottom:8px !important} section > *:first-child{margin-top:0 !important} section h2, section h3{margin-top:6px !important;margin-bottom:8px !important} section p, section ul, section li{margin-top:4px !important;margin-bottom:4px !important} .section, .container, main > *{margin-bottom:8px !important} #payment-section-04 .pay-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px} @media(max-width:640px){#payment-section-04 .pay-grid{grid-template-columns:1fr}} #payment-section-04 .pay-card{border:1px solid #ddd;border-radius:10px;padding:12px;background:#fff} #payment-section-04 .pay-card h3{margin:0 0 6px;font-size:1.05em} #payment-section-04 .pay-row{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed #eee;font-size:.95em} #payment-section-04 .pay-row b{word-break:break-all} #payment-section-04 button,#payment-section-04 select,#payment-section-04 input{padding:8px 10px;border-radius:8px;border:1px solid #ccc;font-size:.95em} #payment-section-04 .pay-btn{cursor:pointer;background:#111;color:#fff;border:0;font-weight:700;width:100%} #payment-section-04 .pay-btn2{cursor:pointer;background:#fff;color:#111;border:1px solid #111;font-weight:700} #owner-deduct-wrap{display:flex !important;gap:10px !important;align-items:flex-start !important;margin:12px 0 !important;cursor:pointer !important;font-weight:600 !important;line-height:1.4 !important;background:transparent !important;color:inherit !important;border:none !important;padding:0 !important} #owner-deduct-wrap span{font-weight:600 !important;line-height:1.4 !important;color:inherit !important} #owner-deduct-wrap input{width:20px !important;height:20px !important;flex-shrink:0 !important;margin-top:2px !important;accent-color:#000 !important} #deduct-recharge-row{display:none !important} #client-notes, #booking-form{box-sizing:border-box !important;width:100% !important;max-width:100% !important} `; document.head.appendChild(s); }
   function renameGalleryTo05(){ const heads = Array.from(document.querySelectorAll('h1,h2,h3,h4')); for(const h of heads){ const txt = (h.textContent||'').trim(); if(/galleria/i.test(txt) && !/05/.test(txt)){ h.textContent = txt.replace(/^\s*\d+\s*[-—–.]?\s*/,'').replace(/^Galleria/i,'05 — Galleria illustrativa'); if(!/05/.test(h.textContent)) h.textContent = '05 — Galleria illustrativa'; h.setAttribute('data-gallery-renamed','1'); return h.closest('section') || h.parentElement; } } return null; }
-  // ===== INVERTI: NOTE cliente SOPRA, PREVENTIVO Check-in Check-out SOTTO =====
+  // ===== FIX: PRENOTA e PREVENTIVO incolonnate a destra, stessa larghezza, bordo ripristinato =====
   function reorderClientNotesAboveBooking(){
     const notes = document.querySelector('#client-notes');
     const bookingForm = document.querySelector('#booking-form');
@@ -376,24 +374,38 @@
     const notesTitle = notes.querySelector('h2, h3, h4, legend')
       || Array.from(document.querySelectorAll('h2,h3,h4,legend,p')).find(el => /PRENOTA diretto - NOTE cliente/i.test(el.textContent || ''));
     if(!notesTitle) return;
-    // 1) Sposta NOTE cliente SOPRA il form
-    if(!(notes.compareDocumentPosition(bookingForm) & Node.DOCUMENT_POSITION_FOLLOWING)){
-      const parent = bookingForm.parentElement;
-      if(parent){
-        if(notes.parentElement === parent){
-          parent.insertBefore(notes, bookingForm);
-        } else {
-          let notesBlock = notes;
-          while(notesBlock.parentElement && notesBlock.parentElement !== parent && !notesBlock.parentElement.contains(bookingForm)){
-            notesBlock = notesBlock.parentElement;
-          }
-          if(notesBlock.parentElement){
-            bookingForm.parentElement.insertBefore(notesBlock, bookingForm);
-          }
-        }
-      }
+    // 1) RIPRISTINA il danno precedente: cancella i padding / bordi forzati
+    [notes, bookingForm].forEach(el => {
+      el.style.paddingLeft = '';
+      el.style.paddingRight = '';
+      el.style.paddingTop = '';
+      el.style.paddingBottom = '';
+      el.style.border = '';
+      el.style.borderRadius = '';
+      el.style.background = '';
+      el.style.backgroundColor = '';
+      el.style.boxShadow = '';
+      el.style.marginTop = '';
+      el.style.maxWidth = '';
+      el.style.width = '';
+      el.style.alignSelf = '';
+    });
+    [notes.parentElement, bookingForm.parentElement].forEach(p => {
+      if(!p) return;
+      p.style.width = '';
+      p.style.maxWidth = '';
+      p.style.marginLeft = '';
+      p.style.marginRight = '';
+      p.style.paddingLeft = '';
+      p.style.paddingRight = '';
+    });
+    // 2) Colonna di destra dove sta PRENOTA
+    const targetColumn = notes.parentElement;
+    // 3) Sposta PREVENTIVO (booking-form) subito DOPO NOTE, nella stessa colonna
+    if(bookingForm.parentElement !== targetColumn || bookingForm.previousElementSibling !== notes){
+      targetColumn.insertBefore(bookingForm, notes.nextSibling);
     }
-    // 2) Rinomina titolo PREVENTIVO
+    // 4) Rinomina titolo PREVENTIVO
     const bookingSection = bookingForm.closest('section, div.booking, form') || bookingForm.parentElement;
     const candidates = Array.from((bookingSection || document).querySelectorAll('h2,h3,h4,legend,p,span,div')).filter(el => {
       const txt = (el.textContent || '').trim();
@@ -406,11 +418,15 @@
     if(bookingTitle && notesTitle){
       bookingTitle.className = notesTitle.className;
       const cs = getComputedStyle(notesTitle);
-      ['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textTransform','color','margin','marginTop','marginBottom','padding','background','border','borderRadius'].forEach(p => {
+      ['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textTransform','color'].forEach(p => {
         try{ bookingTitle.style[p] = cs[p]; }catch(_){}
       });
+      bookingTitle.style.margin = '';
+      bookingTitle.style.padding = '';
+      bookingTitle.style.background = '';
+      bookingTitle.style.border = '';
     }
-    // 3) ELIMINA voce duplicata "Check-in Check-out" dentro PREVENTIVO
+    // 5) ELIMINA voce duplicata "Check-in Check-out" dentro PREVENTIVO
     if(bookingSection && bookingTitle){
       Array.from(bookingSection.querySelectorAll('h2,h3,h4,legend,p,span,div,label')).forEach(el => {
         if(el === bookingTitle) return;
@@ -421,34 +437,19 @@
         }
       });
     }
-    // 4) STESSA LARGHEZZA E STESSA POSIZIONE VERTICALE
-    const notesBlock = notes.closest('section, div, fieldset') || notes;
-    const preventivoBlock = bookingForm.closest('section, div, fieldset') || bookingForm;
-    [notesBlock, preventivoBlock].forEach(block => {
+    // 6) STESSA LARGHEZZA, INCOLONNATE - senza toccare padding / bordo originali
+    targetColumn.style.display = 'flex';
+    targetColumn.style.flexDirection = 'column';
+    targetColumn.style.gap = '16px';
+    targetColumn.style.alignItems = 'stretch';
+    [notes, bookingForm].forEach(block => {
       block.style.boxSizing = 'border-box';
       block.style.width = '100%';
       block.style.maxWidth = '100%';
       block.style.marginLeft = '0';
       block.style.marginRight = '0';
-      block.style.marginTop = '0';
-      block.style.paddingLeft = '0';
-      block.style.paddingRight = '0';
       block.style.alignSelf = 'stretch';
     });
-    try{
-      const csNotes = getComputedStyle(notesBlock);
-      ['paddingTop','paddingBottom','border','borderRadius','background','backgroundColor','boxShadow'].forEach(p => {
-        try{ preventivoBlock.style[p] = csNotes[p]; }catch(_){}
-      });
-      const outerNotes = notesBlock.parentElement;
-      const outerPrev = preventivoBlock.parentElement;
-      if(outerNotes && outerPrev && outerNotes !== outerPrev){
-        const csOuter = getComputedStyle(outerNotes);
-        ['width','maxWidth','marginLeft','marginRight','paddingLeft','paddingRight','boxSizing'].forEach(p => {
-          try{ outerPrev.style[p] = csOuter[p]; }catch(_){}
-        });
-      }
-    }catch(_){}
   }
   // ===== 04 PAGAMENTO = STESSA FORMATTAZIONE DI 02 PRENOTA DIRETTO =====
   function clonePrenotaStyle(target, source){
