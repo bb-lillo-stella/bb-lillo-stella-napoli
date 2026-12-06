@@ -168,7 +168,7 @@
     return false;
   }
   function ibanDisplay(){ if(!isCausaleChecked()) return '•••• •••• •••• •••• •••• ••••'; return isIbanUnlocked() ? PAY_IBAN : '•••• •••• •••• •••• •••• ••••'; }
-  // ===== SBLOCCO MODALITA PAGAMENTO - come IBAN =====
+  // ===== SBLOCCO MODALITA PAGAMENTO - CORRETTO =====
   function isBonificoUnlocked(){
     try{
       const until = Number(sessionStorage.getItem('pay-bonifico-until') || '0');
@@ -187,13 +187,27 @@
     }catch(_){}
     return false;
   }
+  function selectPaymentMode(value){
+    if(!payment) return;
+    payment.value = value;
+    document.querySelectorAll('#payment-mode-choices input[type="checkbox"]').forEach(cb=>{
+      cb.checked = (cb.getAttribute('data-pay-mode') === value);
+    });
+    payment.dispatchEvent(new Event('change', {bubbles:true}));
+    update();
+  }
   function doUnlockBonifico(){
-    if(isBonificoUnlocked()){ syncPaymentModeChoices(); return true; }
+    if(isBonificoUnlocked()){
+      syncPaymentModeChoices();
+      selectPaymentMode('full');
+      return true;
+    }
     const code = prompt('Codice struttura per sbloccare "Carta o bonifico - prezzo pieno":');
     if(code === null) return false;
     if(code === PAY_UNLOCK_CODE){
       try{ sessionStorage.setItem('pay-bonifico-until', String(Date.now() + PAY_UNLOCK_MINUTES*60000)); }catch(_){}
       syncPaymentModeChoices();
+      selectPaymentMode('full');
       return true;
     } else {
       alert('Codice errato. Bonifico non sbloccato.');
@@ -201,12 +215,17 @@
     }
   }
   function doUnlockAcconto(){
-    if(isAccontoUnlocked()){ syncPaymentModeChoices(); return true; }
+    if(isAccontoUnlocked()){
+      syncPaymentModeChoices();
+      selectPaymentMode('deposit');
+      return true;
+    }
     const code = prompt('Codice struttura per sbloccare "Acconto 20% e saldo in contanti - sconto 20%":');
     if(code === null) return false;
     if(code === PAY_UNLOCK_CODE){
       try{ sessionStorage.setItem('pay-acconto-until', String(Date.now() + PAY_UNLOCK_MINUTES*60000)); }catch(_){}
       syncPaymentModeChoices();
+      selectPaymentMode('deposit');
       return true;
     } else {
       alert('Codice errato. Acconto non sbloccato.');
@@ -222,27 +241,26 @@
     if(!fullCb && !cashCb && !depCb) return;
     if(fullCb){
       const unlocked = isBonificoUnlocked();
-      fullCb.disabled = !unlocked;
-      fullCb.closest('label').style.opacity = unlocked ? '1' : '0.55';
+      fullCb.disabled = false;
+      fullCb.closest('label').style.opacity = unlocked ? '1' : '0.6';
       if(fullBtn) fullBtn.textContent = unlocked ? 'Bonifico sbloccato ✓' : 'Sblocca bonifico';
     }
     if(depCb){
       const unlocked = isAccontoUnlocked();
-      depCb.disabled = !unlocked;
-      depCb.closest('label').style.opacity = unlocked ? '1' : '0.55';
+      depCb.disabled = false;
+      depCb.closest('label').style.opacity = unlocked ? '1' : '0.6';
       if(depBtn) depBtn.textContent = unlocked ? 'Acconto sbloccato ✓' : 'Sblocca acconto';
     }
-    if(payment){
-      if(fullCb) fullCb.checked = payment.value === 'full';
-      if(cashCb) cashCb.checked = payment.value === 'cash';
-      if(depCb) depCb.checked = payment.value === 'deposit';
+    if(payment && !window.__selectingPayMode){
+      if(fullCb && fullCb.checked !== (payment.value === 'full') && document.activeElement !== fullCb) fullCb.checked = payment.value === 'full';
+      if(cashCb && cashCb.checked !== (payment.value === 'cash') && document.activeElement !== cashCb) cashCb.checked = payment.value === 'cash';
+      if(depCb && depCb.checked !== (payment.value === 'deposit') && document.activeElement !== depCb) depCb.checked = payment.value === 'deposit';
     }
   }
   function injectPaymentModeChoices(){
     if(!payment) return null;
     const existing = document.getElementById('payment-mode-choices');
     if(existing){ syncPaymentModeChoices(); return existing; }
-    // Nascondi la vecchia tendina, ma tienila per i calcoli
     payment.style.display = 'none';
     const wrap = document.createElement('div');
     wrap.id = 'payment-mode-choices';
@@ -269,6 +287,25 @@
       cb.style.flexShrink = '0';
       cb.style.marginTop = '2px';
       cb.style.accentColor = '#000';
+      cb.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        if(value === 'full' && !isBonificoUnlocked()){
+          e.preventDefault();
+          alert('La struttura deve prima sbloccare "Carta o bonifico" con il pulsante "Sblocca bonifico".');
+          doUnlockBonifico();
+          return;
+        }
+        if(value === 'deposit' && !isAccontoUnlocked()){
+          e.preventDefault();
+          alert('La struttura deve prima sbloccare "Acconto 20%" con il pulsante "Sblocca acconto".');
+          doUnlockAcconto();
+          return;
+        }
+        e.preventDefault();
+        window.__selectingPayMode = true;
+        selectPaymentMode(value);
+        setTimeout(()=>{ window.__selectingPayMode = false; syncPaymentModeChoices(); }, 50);
+      });
       const txtWrap = document.createElement('span');
       txtWrap.style.display = 'flex';
       txtWrap.style.flexDirection = 'column';
@@ -301,6 +338,7 @@
         btn.style.fontWeight = '700';
         btn.style.fontSize = '.85em';
         btn.style.alignSelf = 'flex-start';
+        btn.style.zIndex = '2';
         btn.addEventListener('click', (e)=>{
           e.preventDefault();
           e.stopPropagation();
@@ -310,36 +348,6 @@
       }
       label.appendChild(cb);
       label.appendChild(txtWrap);
-      cb.addEventListener('change', ()=>{
-        // Se non sbloccato, non permettere la spunta
-        if(value === 'full' && !isBonificoUnlocked()){
-          cb.checked = false;
-          alert('La struttura deve prima sbloccare "Carta o bonifico - prezzo pieno" con il pulsante "Sblocca bonifico".');
-          doUnlockBonifico();
-          return;
-        }
-        if(value === 'deposit' && !isAccontoUnlocked()){
-          cb.checked = false;
-          alert('La struttura deve prima sbloccare "Acconto 20%" con il pulsante "Sblocca acconto".');
-          doUnlockAcconto();
-          return;
-        }
-        if(!cb.checked){
-          // Se toglie la spunta, torna a contanti se era l'unica, altrimenti lascia invariato
-          // Per avere sempre 1 scelta, non permettere di deselezionare l'ultima
-          cb.checked = true;
-          return;
-        }
-        // Deseleziona le altre 2 - solo 1 alla volta
-        document.querySelectorAll('#payment-mode-choices input[type="checkbox"]').forEach(other=>{
-          if(other !== cb) other.checked = false;
-        });
-        payment.value = value;
-        payment.dispatchEvent(new Event('change', {bubbles:true}));
-        if(typeof update === 'function') update();
-        syncPaymentModeChoices();
-        refreshPayPreviews();
-      });
       return label;
     };
     wrap.appendChild(makeRow('pay-mode-full','full','Carta o bonifico - prezzo pieno','Prezzo pieno. Pagamento con carta o bonifico da IBAN a IBAN.','pay-unlock-bonifico', doUnlockBonifico));
@@ -360,10 +368,12 @@
     } else {
       form.appendChild(wrap);
     }
-    // Se bonifico o acconto erano già selezionati ma non sbloccati, ripiega su contanti
     if(payment.value === 'full' && !isBonificoUnlocked()) payment.value = 'cash';
     if(payment.value === 'deposit' && !isAccontoUnlocked()) payment.value = 'cash';
     syncPaymentModeChoices();
+    document.querySelectorAll('#payment-mode-choices input[type="checkbox"]').forEach(cb=>{
+      cb.checked = (cb.getAttribute('data-pay-mode') === payment.value);
+    });
     return wrap;
   }
   let lastTotalCents = 0, lastDepositCents = 0, lastBaseTotalCents = 0, lastNights = 0;
@@ -533,8 +543,8 @@
     const target = e.target;
     if(!target || !target.closest) return false;
     if(target.closest('#client-notes')) return false;
-    // Non bloccare i pulsanti di sblocco bonifico/acconto - servono alla struttura
-    if(target.closest('#pay-unlock-bonifico, #pay-unlock-acconto')) return false;
+    // Non bloccare i pulsanti di sblocco e le spunte di pagamento - servono alla struttura per sbloccare
+    if(target.closest('#pay-unlock-bonifico, #pay-unlock-acconto, #payment-mode-choices')) return false;
     const inPreventivo = target.closest('#booking-form') || (target.closest && target.closest('button, input[type="submit"], a') && /preventivo/i.test((target.textContent || '') + ' ' + (target.id || '') + ' ' + (target.className || '')));
     if(!inPreventivo) return false;
     const missing = getFirstMissingNoteField();
