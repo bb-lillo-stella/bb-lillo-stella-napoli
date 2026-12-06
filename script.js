@@ -56,6 +56,49 @@
   const CAUSALE = 'rimborso spese amministrazione';
   const PAY_UNLOCK_CODE = '1234';
   const PAY_UNLOCK_MINUTES = 30;
+  // ===== NAZIONALITA: EUROPA + AFRICA + AMERICA LATINA =====
+  const NATIONALITIES = [
+    // EUROPA
+    'Albanese','Andorrana','Austriaca','Belga','Bielorussa','Bosniaca','Britannica','Bulgara','Cipriota','Croata','Ceca','Danese','Estone','Finlandese','Francese','Tedesca','Greca','Ungherese','Irlandese','Islandese','Italiana','Kosovara','Lettone','Liechtensteinese','Lituana','Lussemburghese','Macedone','Maltese','Moldava','Monegasca','Montenegrina','Norvegese','Olandese','Polacca','Portoghese','Rumena','Russa','Sammarinese','Serba','Slovacca','Slovena','Spagnola','Svedese','Svizzera','Ucraina','Vaticana',
+    // AFRICA
+    'Algerina','Angolana','Beninese','Botsuaniana','Burkinabé','Burundese','Camerunese','Capoverdiana','Centrafricana','Ciadiana','Comoriana','Congolese (Rep. del Congo)','Congolese (Rep. Dem. del Congo)','Ivoriana','Gibutiana','Egiziana','Equatoguineana','Eritrea','Etiope','Gabonese','Gambiana','Ghanese','Guineana','Guineana-Bissau','Keniota','Lesothiana','Liberiana','Libica','Malgascia','Malawiana','Maliana','Mauritana','Mauriziana','Marocchina','Mozambicana','Namibiana','Nigerina','Nigeriana','Ruandese','Santomense','Senegalese','Seychellese','Sierraleonese','Somala','Sudafricana','Sudsudanese','Sudanese','Eswatiniana','Tanzaniana','Togolese','Tunisina','Ugandese','Zambiana','Zimbabwiana','Saharawi',
+    // AMERICA LATINA + CARAIBI
+    'Argentina','Boliviana','Brasiliana','Cilena','Colombiana','Costaricana','Cubana','Dominicana','Ecuadoregna','Salvadoregna','Guatemalteca','Haitiana','Honduregna','Messicana','Nicaraguense','Panamense','Paraguaiana','Peruviana','Portoricana','Uruguaiana','Venezuelana','Beliziana','Giamaicana','Trinidense','Barbadosiana','Bahamense','Grenadina','Santaluciana','Vincentina','Antiguana','Dominicese','Kittitiana','Surinamese','Guyanense'
+  ];
+  function injectNationalityDatalist(){
+    const field = document.querySelector('#client-nationality');
+    if(!field) return null;
+    // Se è già una SELECT, la riempiamo con le nazionalità
+    if(field.tagName === 'SELECT'){
+      if(field.querySelector('option[value="Italiana"]')) return field;
+      field.innerHTML = '';
+      const empty = document.createElement('option');
+      empty.value = ''; empty.textContent = 'Seleziona nazionalità…';
+      field.appendChild(empty);
+      NATIONALITIES.forEach(n=>{
+        const o = document.createElement('option');
+        o.value = n; o.textContent = n;
+        field.appendChild(o);
+      });
+      return field;
+    }
+    // Se è un INPUT: tendina con autocompletamento alle prime lettere
+    let list = document.getElementById('nationality-list');
+    if(!list){
+      list = document.createElement('datalist');
+      list.id = 'nationality-list';
+      NATIONALITIES.forEach(n=>{
+        const o = document.createElement('option');
+        o.value = n;
+        list.appendChild(o);
+      });
+      document.body.appendChild(list);
+    }
+    field.setAttribute('list', 'nationality-list');
+    field.setAttribute('autocomplete', 'off');
+    field.setAttribute('placeholder', 'Scrivi le prime lettere, es. Ita… / Bra… / Mar…');
+    return field;
+  }
   function stripGreetingForConfirm(msg){
     if(!msg) return msg;
     if(!/Importo ricaricato ricevuto|Conferma:\s*abbiamo ricevuto la ricarica/i.test(msg)) return msg;
@@ -707,9 +750,9 @@
     sec.querySelector('#pay-confirm-copy')?.addEventListener('click', async ()=>{ const msgEl = sec.querySelector('#pay-topup-msg'); const preview = sec.querySelector('#pay-confirm-preview'); update(); const msg = stripGreetingForConfirm(buildConfirmMessage()); if(preview) preview.textContent = msg; try{ await navigator.clipboard.writeText(msg); if(msgEl){ msgEl.style.color='#0a7a2f'; msgEl.textContent = isOwnerDeductChecked() ? 'Conferma copiata con detrazione ricarica.' : 'Conferma copiata SENZA detrazione (spunta non attiva).'; } }catch(_){ if(msgEl) msgEl.textContent='Copia manuale dal riquadro sotto.'; } const href = `https://wa.me/${PAY_WHATSAPP}?text=${encodeURIComponent(msg)}`; window.open(href, '_blank', 'noopener,noreferrer'); });
     refreshPayPreviews();
   }
-  injectCompactCSS(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); injectPaymentModeChoices(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); reorderClientNotesAboveBooking();
-  setTimeout(()=>{ injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); injectPaymentModeChoices(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); reorderClientNotesAboveBooking(); update(); }, 500);
-  setTimeout(()=>{ renameGalleryTo05(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); injectPaymentModeChoices(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); reorderClientNotesAboveBooking(); }, 1500);
+  injectCompactCSS(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); injectPaymentModeChoices(); injectNationalityDatalist(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); reorderClientNotesAboveBooking();
+  setTimeout(()=>{ injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); injectPaymentModeChoices(); injectNationalityDatalist(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); reorderClientNotesAboveBooking(); update(); }, 500);
+  setTimeout(()=>{ renameGalleryTo05(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); injectPaymentModeChoices(); injectNationalityDatalist(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); reorderClientNotesAboveBooking(); }, 1500);
   try{
     const obs = new MutationObserver(()=>{ fixTopBlueBand(); removePaymentConditions(); });
     obs.observe(document.body, {childList:true, subtree:true});
