@@ -37,7 +37,7 @@
   const clientError = document.querySelector('#client-error');
   const t = (key, values) => window.siteI18n.t(key, values);
   const rooms = {matrimoniale:{name:'Camera Rossa Matrimoniale n. 3',price:40,max:3},singola:{name:'Camera uso misto Matrimoniale Single n. 2',price:30,max:3},balcone:{name:'Camera Matrimoniale armadio rosso e balcone n. 1',price:35,max:3}};
-  const paymentNames = {full:'Carta o bonifico · prezzo pieno',cash:"Contanti all'ingresso · sconto 15%",deposit:'Acconto 20% e saldo in contanti · sconto 20%'};
+  const paymentNames = {full:'Carta o bonifico · prezzo pieno',cash:"Contanti all'ingresso · sconto 15%",deposit:'Confermato bonifico acconto 20% e sconto 20%, spuntare per aggiornare il preventivo. Saldo residuo in contanti'};
   const welcomeNames = {none:'Accoglienza 12:00 - 19:00',outside:'Dalle 9:00 alle 12:00 e dalle 19:00 alle 21:00 · + 5,00€ una tantum',night:'Orario notturno dalle 21:00 alle 9:00 · + 10,00€ una tantum'};
   const dateString = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   const nextDay = s => {const d = new Date(`${s}T12:00:00`);d.setDate(d.getDate()+1);return dateString(d);};
@@ -190,12 +190,9 @@
   function selectPaymentMode(value){
     if(!payment) return;
     payment.value = value;
-    // Con i radio stessa name, il browser deseleziona gli altri da solo.
-    // Qui li allineiamo esplicitamente per sicurezza.
     document.querySelectorAll('input[name="pay-mode-radio"]').forEach(r=>{
       r.checked = (r.value === value);
     });
-    // Aggiorna totale senza ridisparare change a catena
     update();
   }
   function doUnlockBonifico(){
@@ -221,7 +218,7 @@
       selectPaymentMode('deposit');
       return true;
     }
-    const code = prompt('Codice struttura per sbloccare "Acconto 20% e saldo in contanti - sconto 20%":');
+    const code = prompt('Codice struttura per sbloccare "Confermato bonifico acconto 20% e sconto 20%":');
     if(code === null) return false;
     if(code === PAY_UNLOCK_CODE){
       try{ sessionStorage.setItem('pay-acconto-until', String(Date.now() + PAY_UNLOCK_MINUTES*60000)); }catch(_){}
@@ -267,7 +264,6 @@
     wrap.style.gap = '10px';
     wrap.style.margin = '10px 0';
     const makeRow = (id, value, title, subtitle, unlockBtnId, unlockFn) => {
-      // DIV, non LABEL: così il pulsante non fa scattare di nuovo la spunta
       const row = document.createElement('div');
       row.className = 'pay-mode-row';
       row.style.display = 'flex';
@@ -300,14 +296,12 @@
         if(value === 'deposit' && !isAccontoUnlocked()){
           radio.checked = false;
           syncPaymentModeChoices();
-          alert('La struttura deve prima sbloccare "Acconto 20%" con il pulsante "Sblocca acconto".');
+          alert('La struttura deve prima sbloccare "Confermato bonifico acconto 20% e sconto 20%" con il pulsante "Sblocca acconto".');
           doUnlockAcconto();
           return;
         }
-        // Radio con stesso name: gli altri si tolgono da soli
         selectPaymentMode(value);
       });
-      // Clic sulla riga = clic sulla radio (senza label)
       row.addEventListener('click', (e)=>{
         if(e.target.closest('button')) return;
         if(e.target === radio) return;
@@ -358,7 +352,7 @@
     };
     wrap.appendChild(makeRow('pay-mode-full','full','Carta o bonifico - prezzo pieno','Prezzo pieno. Pagamento con carta o bonifico da IBAN a IBAN.','pay-unlock-bonifico', doUnlockBonifico));
     wrap.appendChild(makeRow('pay-mode-cash','cash',"Contanti all'ingresso - sconto 15%",'Sconto 15% su camera + supplemento terzo ospite. Paghi in contanti all\'ingresso.', null, null));
-    wrap.appendChild(makeRow('pay-mode-deposit','deposit','Acconto 20% e saldo in contanti - sconto 20%','Sconto 20% su camera + supplemento terzo ospite. Acconto 20% e saldo in contanti in struttura.','pay-unlock-acconto', doUnlockAcconto));
+    wrap.appendChild(makeRow('pay-mode-deposit','deposit','Confermato bonifico acconto 20% e sconto 20%, spuntare per aggiornare il preventivo. Saldo residuo in contanti','Spunta per aggiornare il preventivo. Saldo residuo in contanti in struttura.','pay-unlock-acconto', doUnlockAcconto));
     const hint = document.createElement('p');
     hint.style.fontSize = '.85em';
     hint.style.margin = '0';
