@@ -168,6 +168,204 @@
     return false;
   }
   function ibanDisplay(){ if(!isCausaleChecked()) return '•••• •••• •••• •••• •••• ••••'; return isIbanUnlocked() ? PAY_IBAN : '•••• •••• •••• •••• •••• ••••'; }
+  // ===== SBLOCCO MODALITA PAGAMENTO - come IBAN =====
+  function isBonificoUnlocked(){
+    try{
+      const until = Number(sessionStorage.getItem('pay-bonifico-until') || '0');
+      if(Date.now() < until) return true;
+      const p = new URLSearchParams(location.search);
+      if(p.get('sblocca-bonifico') === '1'){ sessionStorage.setItem('pay-bonifico-until', String(Date.now() + PAY_UNLOCK_MINUTES*60000)); return true; }
+    }catch(_){}
+    return false;
+  }
+  function isAccontoUnlocked(){
+    try{
+      const until = Number(sessionStorage.getItem('pay-acconto-until') || '0');
+      if(Date.now() < until) return true;
+      const p = new URLSearchParams(location.search);
+      if(p.get('sblocca-acconto') === '1'){ sessionStorage.setItem('pay-acconto-until', String(Date.now() + PAY_UNLOCK_MINUTES*60000)); return true; }
+    }catch(_){}
+    return false;
+  }
+  function doUnlockBonifico(){
+    if(isBonificoUnlocked()){ syncPaymentModeChoices(); return true; }
+    const code = prompt('Codice struttura per sbloccare "Carta o bonifico - prezzo pieno":');
+    if(code === null) return false;
+    if(code === PAY_UNLOCK_CODE){
+      try{ sessionStorage.setItem('pay-bonifico-until', String(Date.now() + PAY_UNLOCK_MINUTES*60000)); }catch(_){}
+      syncPaymentModeChoices();
+      return true;
+    } else {
+      alert('Codice errato. Bonifico non sbloccato.');
+      return false;
+    }
+  }
+  function doUnlockAcconto(){
+    if(isAccontoUnlocked()){ syncPaymentModeChoices(); return true; }
+    const code = prompt('Codice struttura per sbloccare "Acconto 20% e saldo in contanti - sconto 20%":');
+    if(code === null) return false;
+    if(code === PAY_UNLOCK_CODE){
+      try{ sessionStorage.setItem('pay-acconto-until', String(Date.now() + PAY_UNLOCK_MINUTES*60000)); }catch(_){}
+      syncPaymentModeChoices();
+      return true;
+    } else {
+      alert('Codice errato. Acconto non sbloccato.');
+      return false;
+    }
+  }
+  function syncPaymentModeChoices(){
+    const fullCb = document.getElementById('pay-mode-full');
+    const cashCb = document.getElementById('pay-mode-cash');
+    const depCb = document.getElementById('pay-mode-deposit');
+    const fullBtn = document.getElementById('pay-unlock-bonifico');
+    const depBtn = document.getElementById('pay-unlock-acconto');
+    if(!fullCb && !cashCb && !depCb) return;
+    if(fullCb){
+      const unlocked = isBonificoUnlocked();
+      fullCb.disabled = !unlocked;
+      fullCb.closest('label').style.opacity = unlocked ? '1' : '0.55';
+      if(fullBtn) fullBtn.textContent = unlocked ? 'Bonifico sbloccato ✓' : 'Sblocca bonifico';
+    }
+    if(depCb){
+      const unlocked = isAccontoUnlocked();
+      depCb.disabled = !unlocked;
+      depCb.closest('label').style.opacity = unlocked ? '1' : '0.55';
+      if(depBtn) depBtn.textContent = unlocked ? 'Acconto sbloccato ✓' : 'Sblocca acconto';
+    }
+    if(payment){
+      if(fullCb) fullCb.checked = payment.value === 'full';
+      if(cashCb) cashCb.checked = payment.value === 'cash';
+      if(depCb) depCb.checked = payment.value === 'deposit';
+    }
+  }
+  function injectPaymentModeChoices(){
+    if(!payment) return null;
+    const existing = document.getElementById('payment-mode-choices');
+    if(existing){ syncPaymentModeChoices(); return existing; }
+    // Nascondi la vecchia tendina, ma tienila per i calcoli
+    payment.style.display = 'none';
+    const wrap = document.createElement('div');
+    wrap.id = 'payment-mode-choices';
+    wrap.style.display = 'flex';
+    wrap.style.flexDirection = 'column';
+    wrap.style.gap = '10px';
+    wrap.style.margin = '10px 0';
+    const makeRow = (id, value, title, subtitle, unlockBtnId, unlockFn) => {
+      const label = document.createElement('label');
+      label.style.display = 'flex';
+      label.style.gap = '10px';
+      label.style.alignItems = 'flex-start';
+      label.style.border = '1px solid #ddd';
+      label.style.borderRadius = '10px';
+      label.style.padding = '10px 12px';
+      label.style.cursor = 'pointer';
+      label.style.background = '#fff';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.id = id;
+      cb.setAttribute('data-pay-mode', value);
+      cb.style.width = '20px';
+      cb.style.height = '20px';
+      cb.style.flexShrink = '0';
+      cb.style.marginTop = '2px';
+      cb.style.accentColor = '#000';
+      const txtWrap = document.createElement('span');
+      txtWrap.style.display = 'flex';
+      txtWrap.style.flexDirection = 'column';
+      txtWrap.style.gap = '4px';
+      txtWrap.style.flex = '1';
+      const titleEl = document.createElement('span');
+      titleEl.textContent = title;
+      titleEl.style.fontWeight = '700';
+      titleEl.style.lineHeight = '1.3';
+      txtWrap.appendChild(titleEl);
+      if(subtitle){
+        const sub = document.createElement('span');
+        sub.textContent = subtitle;
+        sub.style.fontSize = '.85em';
+        sub.style.lineHeight = '1.4';
+        sub.style.opacity = '0.8';
+        txtWrap.appendChild(sub);
+      }
+      if(unlockBtnId){
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = unlockBtnId;
+        btn.textContent = unlockBtnId === 'pay-unlock-bonifico' ? 'Sblocca bonifico' : 'Sblocca acconto';
+        btn.style.cursor = 'pointer';
+        btn.style.background = '#fff';
+        btn.style.color = '#111';
+        btn.style.border = '1px solid #111';
+        btn.style.borderRadius = '8px';
+        btn.style.padding = '7px 10px';
+        btn.style.fontWeight = '700';
+        btn.style.fontSize = '.85em';
+        btn.style.alignSelf = 'flex-start';
+        btn.addEventListener('click', (e)=>{
+          e.preventDefault();
+          e.stopPropagation();
+          unlockFn();
+        });
+        txtWrap.appendChild(btn);
+      }
+      label.appendChild(cb);
+      label.appendChild(txtWrap);
+      cb.addEventListener('change', ()=>{
+        // Se non sbloccato, non permettere la spunta
+        if(value === 'full' && !isBonificoUnlocked()){
+          cb.checked = false;
+          alert('La struttura deve prima sbloccare "Carta o bonifico - prezzo pieno" con il pulsante "Sblocca bonifico".');
+          doUnlockBonifico();
+          return;
+        }
+        if(value === 'deposit' && !isAccontoUnlocked()){
+          cb.checked = false;
+          alert('La struttura deve prima sbloccare "Acconto 20%" con il pulsante "Sblocca acconto".');
+          doUnlockAcconto();
+          return;
+        }
+        if(!cb.checked){
+          // Se toglie la spunta, torna a contanti se era l'unica, altrimenti lascia invariato
+          // Per avere sempre 1 scelta, non permettere di deselezionare l'ultima
+          cb.checked = true;
+          return;
+        }
+        // Deseleziona le altre 2 - solo 1 alla volta
+        document.querySelectorAll('#payment-mode-choices input[type="checkbox"]').forEach(other=>{
+          if(other !== cb) other.checked = false;
+        });
+        payment.value = value;
+        payment.dispatchEvent(new Event('change', {bubbles:true}));
+        if(typeof update === 'function') update();
+        syncPaymentModeChoices();
+        refreshPayPreviews();
+      });
+      return label;
+    };
+    wrap.appendChild(makeRow('pay-mode-full','full','Carta o bonifico - prezzo pieno','Prezzo pieno. Pagamento con carta o bonifico da IBAN a IBAN.','pay-unlock-bonifico', doUnlockBonifico));
+    wrap.appendChild(makeRow('pay-mode-cash','cash',"Contanti all'ingresso - sconto 15%",'Sconto 15% su camera + supplemento terzo ospite. Paghi in contanti all\'ingresso.', null, null));
+    wrap.appendChild(makeRow('pay-mode-deposit','deposit','Acconto 20% e saldo in contanti - sconto 20%','Sconto 20% su camera + supplemento terzo ospite. Acconto 20% e saldo in contanti in struttura.','pay-unlock-acconto', doUnlockAcconto));
+    const hint = document.createElement('p');
+    hint.style.fontSize = '.85em';
+    hint.style.margin = '0';
+    hint.style.lineHeight = '1.4';
+    hint.textContent = 'Spunta 1 sola modalità. Bonifico e Acconto si possono spuntare solo dopo che la struttura li ha sbloccati.';
+    wrap.appendChild(hint);
+    if(payment.parentElement){
+      if(payment.parentElement.tagName === 'LABEL'){
+        payment.parentElement.after(wrap);
+      } else {
+        payment.after(wrap);
+      }
+    } else {
+      form.appendChild(wrap);
+    }
+    // Se bonifico o acconto erano già selezionati ma non sbloccati, ripiega su contanti
+    if(payment.value === 'full' && !isBonificoUnlocked()) payment.value = 'cash';
+    if(payment.value === 'deposit' && !isAccontoUnlocked()) payment.value = 'cash';
+    syncPaymentModeChoices();
+    return wrap;
+  }
   let lastTotalCents = 0, lastDepositCents = 0, lastBaseTotalCents = 0, lastNights = 0;
   let topupChosenCents = null;
   function isOwnerDeductChecked(){ const cb = document.getElementById('owner-deduct-recharge'); return !!(cb && cb.checked); }
@@ -233,6 +431,7 @@
     const unlockBtn = document.getElementById('pay-unlock-iban'); if(unlockBtn) unlockBtn.textContent = (isIbanUnlocked() && isCausaleChecked()) ? 'IBAN sbloccato per 30 min' : 'Sblocca IBAN (solo struttura)';
     const deductInfo = document.getElementById('owner-deduct-info'); if(deductInfo){ deductInfo.textContent = isOwnerDeductChecked() ? `Detrazione attiva: Totale base ${euros(lastBaseTotalCents/100)} − ricarica ${euros(acconto/100)} = Totale aggiornato ${euros(total/100)}` : `Totale base ${euros(lastBaseTotalCents/100)}. Spunta per detrarre la ricarica.`; }
     const deductLabel = document.getElementById('owner-deduct-label-text'); if(deductLabel) deductLabel.textContent = `solo struttura - detrai ricarica −${euros(acconto/100)}`;
+    syncPaymentModeChoices();
   }
   function findStayContainer(){ const heads = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,p,span,div,legend')); for(const h of heads){ if(/Il tuo soggiorno/i.test(h.textContent || '') && (h.textContent || '').trim().length < 60){ let el = h; for(let i=0;i<4 && el.parentElement;i++) el = el.parentElement; return el; } } return null; }
   function findBlackArea(){ const grand = document.getElementById('grand-total'); if(grand){ let el = grand; while(el && el !== document.body){ try{ const cs = getComputedStyle(el); const bg = cs.backgroundColor || ''; const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/); if(m){ const r = Number(m[1]), g = Number(m[2]), b = Number(m[3]); const lum = 0.299*r + 0.587*g + 0.114*b; if(lum < 90) return el; } }catch(_){} el = el.parentElement; } } return findStayContainer(); }
@@ -269,7 +468,7 @@
   if(checkout) checkout.addEventListener('change',()=>{ update(); });
   if(arrival) arrival.addEventListener('change',()=>{resetRequest();});
   if(form){ form.addEventListener('input',resetRequest); form.addEventListener('change',resetRequest); }
-  if(payment) payment.addEventListener('change',()=>{ refreshPayPreviews(); });
+  if(payment) payment.addEventListener('change',()=>{ refreshPayPreviews(); syncPaymentModeChoices(); });
   if(clientFirst) clientFirst.addEventListener('input', refreshPayPreviews); if(clientLast) clientLast.addEventListener('input', refreshPayPreviews);
   document.querySelectorAll('#client-notes input, #client-notes select').forEach(el=>{el.addEventListener('input',resetRequest); el.addEventListener('change',resetRequest);});
   document.querySelectorAll('.choose-room').forEach(link=>link.addEventListener('click',()=>{if(room) room.value=link.dataset.room;resetRequest();}));
@@ -334,6 +533,8 @@
     const target = e.target;
     if(!target || !target.closest) return false;
     if(target.closest('#client-notes')) return false;
+    // Non bloccare i pulsanti di sblocco bonifico/acconto - servono alla struttura
+    if(target.closest('#pay-unlock-bonifico, #pay-unlock-acconto')) return false;
     const inPreventivo = target.closest('#booking-form') || (target.closest && target.closest('button, input[type="submit"], a') && /preventivo/i.test((target.textContent || '') + ' ' + (target.id || '') + ' ' + (target.className || '')));
     if(!inPreventivo) return false;
     const missing = getFirstMissingNoteField();
@@ -364,7 +565,7 @@
       }
     }
   }, true);
-  function injectCompactCSS(){ if(document.querySelector('#compact-spacing-css')) return; const s = document.createElement('style'); s.id = 'compact-spacing-css'; s.textContent = ` section{padding-top:16px !important;padding-bottom:16px !important;margin-top:0 !important;margin-bottom:8px !important} section > *:first-child{margin-top:0 !important} section h2, section h3{margin-top:6px !important;margin-bottom:8px !important} section p, section ul, section li{margin-top:4px !important;margin-bottom:4px !important} .section, .container, main > *{margin-bottom:8px !important} #payment-section-04 .pay-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px} @media(max-width:640px){#payment-section-04 .pay-grid{grid-template-columns:1fr}} #payment-section-04 .pay-card{border:1px solid #ddd;border-radius:10px;padding:12px;background:#fff} #payment-section-04 .pay-card h3{margin:0 0 6px;font-size:1.05em} #payment-section-04 .pay-row{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed #eee;font-size:.95em} #payment-section-04 .pay-row b{word-break:break-all} #payment-section-04 button,#payment-section-04 select,#payment-section-04 input{padding:8px 10px;border-radius:8px;border:1px solid #ccc;font-size:.95em} #payment-section-04 .pay-btn{cursor:pointer;background:#111;color:#fff;border:0;font-weight:700;width:100%} #payment-section-04 .pay-btn2{cursor:pointer;background:#fff;color:#111;border:1px solid #111;font-weight:700} #owner-deduct-wrap{display:flex !important;gap:10px !important;align-items:flex-start !important;margin:12px 0 !important;cursor:pointer !important;font-weight:600 !important;line-height:1.4 !important;background:transparent !important;color:inherit !important;border:none !important;padding:0 !important} #owner-deduct-wrap span{font-weight:600 !important;line-height:1.4 !important;color:inherit !important} #owner-deduct-wrap input{width:20px !important;height:20px !important;flex-shrink:0 !important;margin-top:2px !important;accent-color:#000 !important} #deduct-recharge-row{display:none !important} #client-notes, #booking-form{box-sizing:border-box !important;width:100% !important;max-width:100% !important} `; document.head.appendChild(s); }
+  function injectCompactCSS(){ if(document.querySelector('#compact-spacing-css')) return; const s = document.createElement('style'); s.id = 'compact-spacing-css'; s.textContent = ` section{padding-top:16px !important;padding-bottom:16px !important;margin-top:0 !important;margin-bottom:8px !important} section > *:first-child{margin-top:0 !important} section h2, section h3{margin-top:6px !important;margin-bottom:8px !important} section p, section ul, section li{margin-top:4px !important;margin-bottom:4px !important} .section, .container, main > *{margin-bottom:8px !important} #payment-section-04 .pay-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px} @media(max-width:640px){#payment-section-04 .pay-grid{grid-template-columns:1fr}} #payment-section-04 .pay-card{border:1px solid #ddd;border-radius:10px;padding:12px;background:#fff} #payment-section-04 .pay-card h3{margin:0 0 6px;font-size:1.05em} #payment-section-04 .pay-row{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed #eee;font-size:.95em} #payment-section-04 .pay-row b{word-break:break-all} #payment-section-04 button,#payment-section-04 select,#payment-section-04 input{padding:8px 10px;border-radius:8px;border:1px solid #ccc;font-size:.95em} #payment-section-04 .pay-btn{cursor:pointer;background:#111;color:#fff;border:0;font-weight:700;width:100%} #payment-section-04 .pay-btn2{cursor:pointer;background:#fff;color:#111;border:1px solid #111;font-weight:700} #owner-deduct-wrap{display:flex !important;gap:10px !important;align-items:flex-start !important;margin:12px 0 !important;cursor:pointer !important;font-weight:600 !important;line-height:1.4 !important;background:transparent !important;color:inherit !important;border:none !important;padding:0 !important} #owner-deduct-wrap span{font-weight:600 !important;line-height:1.4 !important;color:inherit !important} #owner-deduct-wrap input{width:20px !important;height:20px !important;flex-shrink:0 !important;margin-top:2px !important;accent-color:#000 !important} #deduct-recharge-row{display:none !important} #client-notes, #booking-form{box-sizing:border-box !important;width:100% !important;max-width:100% !important} #payment-mode-choices label{transition:opacity .2s} `; document.head.appendChild(s); }
   function renameGalleryTo05(){ const heads = Array.from(document.querySelectorAll('h1,h2,h3,h4')); for(const h of heads){ const txt = (h.textContent||'').trim(); if(/galleria/i.test(txt) && !/05/.test(txt)){ h.textContent = txt.replace(/^\s*\d+\s*[-—–.]?\s*/,'').replace(/^Galleria/i,'05 — Galleria illustrativa'); if(!/05/.test(h.textContent)) h.textContent = '05 — Galleria illustrativa'; h.setAttribute('data-gallery-renamed','1'); return h.closest('section') || h.parentElement; } } return null; }
   // ===== FIX: PRENOTA e PREVENTIVO incolonnate a destra, stessa larghezza, bordo ripristinato =====
   function reorderClientNotesAboveBooking(){
@@ -374,7 +575,6 @@
     const notesTitle = notes.querySelector('h2, h3, h4, legend')
       || Array.from(document.querySelectorAll('h2,h3,h4,legend,p')).find(el => /PRENOTA diretto - NOTE cliente/i.test(el.textContent || ''));
     if(!notesTitle) return;
-    // 1) RIPRISTINA il danno precedente: cancella i padding / bordi forzati
     [notes, bookingForm].forEach(el => {
       el.style.paddingLeft = '';
       el.style.paddingRight = '';
@@ -399,13 +599,10 @@
       p.style.paddingLeft = '';
       p.style.paddingRight = '';
     });
-    // 2) Colonna di destra dove sta PRENOTA
     const targetColumn = notes.parentElement;
-    // 3) Sposta PREVENTIVO (booking-form) subito DOPO NOTE, nella stessa colonna
     if(bookingForm.parentElement !== targetColumn || bookingForm.previousElementSibling !== notes){
       targetColumn.insertBefore(bookingForm, notes.nextSibling);
     }
-    // 4) Rinomina titolo PREVENTIVO
     const bookingSection = bookingForm.closest('section, div.booking, form') || bookingForm.parentElement;
     const candidates = Array.from((bookingSection || document).querySelectorAll('h2,h3,h4,legend,p,span,div')).filter(el => {
       const txt = (el.textContent || '').trim();
@@ -426,7 +623,6 @@
       bookingTitle.style.background = '';
       bookingTitle.style.border = '';
     }
-    // 5) ELIMINA voce duplicata "Check-in Check-out" dentro PREVENTIVO
     if(bookingSection && bookingTitle){
       Array.from(bookingSection.querySelectorAll('h2,h3,h4,legend,p,span,div,label')).forEach(el => {
         if(el === bookingTitle) return;
@@ -437,7 +633,6 @@
         }
       });
     }
-    // 6) STESSA LARGHEZZA, INCOLONNATE - senza toccare padding / bordo originali
     targetColumn.style.display = 'flex';
     targetColumn.style.flexDirection = 'column';
     targetColumn.style.gap = '16px';
@@ -506,9 +701,9 @@
     sec.querySelector('#pay-confirm-copy')?.addEventListener('click', async ()=>{ const msgEl = sec.querySelector('#pay-topup-msg'); const preview = sec.querySelector('#pay-confirm-preview'); update(); const msg = stripGreetingForConfirm(buildConfirmMessage()); if(preview) preview.textContent = msg; try{ await navigator.clipboard.writeText(msg); if(msgEl){ msgEl.style.color='#0a7a2f'; msgEl.textContent = isOwnerDeductChecked() ? 'Conferma copiata con detrazione ricarica.' : 'Conferma copiata SENZA detrazione (spunta non attiva).'; } }catch(_){ if(msgEl) msgEl.textContent='Copia manuale dal riquadro sotto.'; } const href = `https://wa.me/${PAY_WHATSAPP}?text=${encodeURIComponent(msg)}`; window.open(href, '_blank', 'noopener,noreferrer'); });
     refreshPayPreviews();
   }
-  injectCompactCSS(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); reorderClientNotesAboveBooking();
-  setTimeout(()=>{ injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); reorderClientNotesAboveBooking(); update(); }, 500);
-  setTimeout(()=>{ renameGalleryTo05(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); reorderClientNotesAboveBooking(); }, 1500);
+  injectCompactCSS(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); injectPaymentModeChoices(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); reorderClientNotesAboveBooking();
+  setTimeout(()=>{ injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); injectPaymentModeChoices(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); reorderClientNotesAboveBooking(); update(); }, 500);
+  setTimeout(()=>{ renameGalleryTo05(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); injectPaymentModeChoices(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); reorderClientNotesAboveBooking(); }, 1500);
   try{
     const obs = new MutationObserver(()=>{ fixTopBlueBand(); removePaymentConditions(); });
     obs.observe(document.body, {childList:true, subtree:true});
