@@ -168,7 +168,7 @@
     return false;
   }
   function ibanDisplay(){ if(!isCausaleChecked()) return '•••• •••• •••• •••• •••• ••••'; return isIbanUnlocked() ? PAY_IBAN : '•••• •••• •••• •••• •••• ••••'; }
-  // ===== SBLOCCO MODALITA PAGAMENTO - CORRETTO =====
+  // ===== MODALITA PAGAMENTO - RADIO, SENZA LABEL CHE ANNULLA IL CLICK =====
   function isBonificoUnlocked(){
     try{
       const until = Number(sessionStorage.getItem('pay-bonifico-until') || '0');
@@ -190,10 +190,12 @@
   function selectPaymentMode(value){
     if(!payment) return;
     payment.value = value;
-    document.querySelectorAll('#payment-mode-choices input[type="checkbox"]').forEach(cb=>{
-      cb.checked = (cb.getAttribute('data-pay-mode') === value);
+    // Con i radio stessa name, il browser deseleziona gli altri da solo.
+    // Qui li allineiamo esplicitamente per sicurezza.
+    document.querySelectorAll('input[name="pay-mode-radio"]').forEach(r=>{
+      r.checked = (r.value === value);
     });
-    payment.dispatchEvent(new Event('change', {bubbles:true}));
+    // Aggiorna totale senza ridisparare change a catena
     update();
   }
   function doUnlockBonifico(){
@@ -209,10 +211,9 @@
       syncPaymentModeChoices();
       selectPaymentMode('full');
       return true;
-    } else {
-      alert('Codice errato. Bonifico non sbloccato.');
-      return false;
     }
+    alert('Codice errato. Bonifico non sbloccato.');
+    return false;
   }
   function doUnlockAcconto(){
     if(isAccontoUnlocked()){
@@ -227,34 +228,31 @@
       syncPaymentModeChoices();
       selectPaymentMode('deposit');
       return true;
-    } else {
-      alert('Codice errato. Acconto non sbloccato.');
-      return false;
     }
+    alert('Codice errato. Acconto non sbloccato.');
+    return false;
   }
   function syncPaymentModeChoices(){
-    const fullCb = document.getElementById('pay-mode-full');
-    const cashCb = document.getElementById('pay-mode-cash');
-    const depCb = document.getElementById('pay-mode-deposit');
+    const fullR = document.getElementById('pay-mode-full');
+    const cashR = document.getElementById('pay-mode-cash');
+    const depR = document.getElementById('pay-mode-deposit');
     const fullBtn = document.getElementById('pay-unlock-bonifico');
     const depBtn = document.getElementById('pay-unlock-acconto');
-    if(!fullCb && !cashCb && !depCb) return;
-    if(fullCb){
+    if(!fullR && !cashR && !depR) return;
+    if(fullR){
       const unlocked = isBonificoUnlocked();
-      fullCb.disabled = false;
-      fullCb.closest('label').style.opacity = unlocked ? '1' : '0.6';
+      fullR.closest('div.pay-mode-row').style.opacity = unlocked ? '1' : '0.6';
       if(fullBtn) fullBtn.textContent = unlocked ? 'Bonifico sbloccato ✓' : 'Sblocca bonifico';
     }
-    if(depCb){
+    if(depR){
       const unlocked = isAccontoUnlocked();
-      depCb.disabled = false;
-      depCb.closest('label').style.opacity = unlocked ? '1' : '0.6';
+      depR.closest('div.pay-mode-row').style.opacity = unlocked ? '1' : '0.6';
       if(depBtn) depBtn.textContent = unlocked ? 'Acconto sbloccato ✓' : 'Sblocca acconto';
     }
-    if(payment && !window.__selectingPayMode){
-      if(fullCb && fullCb.checked !== (payment.value === 'full') && document.activeElement !== fullCb) fullCb.checked = payment.value === 'full';
-      if(cashCb && cashCb.checked !== (payment.value === 'cash') && document.activeElement !== cashCb) cashCb.checked = payment.value === 'cash';
-      if(depCb && depCb.checked !== (payment.value === 'deposit') && document.activeElement !== depCb) depCb.checked = payment.value === 'deposit';
+    if(payment){
+      if(fullR) fullR.checked = payment.value === 'full';
+      if(cashR) cashR.checked = payment.value === 'cash';
+      if(depR) depR.checked = payment.value === 'deposit';
     }
   }
   function injectPaymentModeChoices(){
@@ -269,55 +267,64 @@
     wrap.style.gap = '10px';
     wrap.style.margin = '10px 0';
     const makeRow = (id, value, title, subtitle, unlockBtnId, unlockFn) => {
-      const label = document.createElement('label');
-      label.style.display = 'flex';
-      label.style.gap = '10px';
-      label.style.alignItems = 'flex-start';
-      label.style.border = '1px solid #ddd';
-      label.style.borderRadius = '10px';
-      label.style.padding = '10px 12px';
-      label.style.cursor = 'pointer';
-      label.style.background = '#fff';
-      const cb = document.createElement('input');
-      cb.type = 'checkbox';
-      cb.id = id;
-      cb.setAttribute('data-pay-mode', value);
-      cb.style.width = '20px';
-      cb.style.height = '20px';
-      cb.style.flexShrink = '0';
-      cb.style.marginTop = '2px';
-      cb.style.accentColor = '#000';
-      cb.addEventListener('click', (e)=>{
-        e.stopPropagation();
+      // DIV, non LABEL: così il pulsante non fa scattare di nuovo la spunta
+      const row = document.createElement('div');
+      row.className = 'pay-mode-row';
+      row.style.display = 'flex';
+      row.style.gap = '10px';
+      row.style.alignItems = 'flex-start';
+      row.style.border = '1px solid #ddd';
+      row.style.borderRadius = '10px';
+      row.style.padding = '10px 12px';
+      row.style.background = '#fff';
+      row.style.cursor = 'pointer';
+      const radio = document.createElement('input');
+      radio.type = 'radio';
+      radio.name = 'pay-mode-radio';
+      radio.id = id;
+      radio.value = value;
+      radio.style.width = '20px';
+      radio.style.height = '20px';
+      radio.style.flexShrink = '0';
+      radio.style.marginTop = '2px';
+      radio.style.accentColor = '#000';
+      radio.style.cursor = 'pointer';
+      radio.addEventListener('change', ()=>{
         if(value === 'full' && !isBonificoUnlocked()){
-          e.preventDefault();
+          radio.checked = false;
+          syncPaymentModeChoices();
           alert('La struttura deve prima sbloccare "Carta o bonifico" con il pulsante "Sblocca bonifico".');
           doUnlockBonifico();
           return;
         }
         if(value === 'deposit' && !isAccontoUnlocked()){
-          e.preventDefault();
+          radio.checked = false;
+          syncPaymentModeChoices();
           alert('La struttura deve prima sbloccare "Acconto 20%" con il pulsante "Sblocca acconto".');
           doUnlockAcconto();
           return;
         }
-        e.preventDefault();
-        window.__selectingPayMode = true;
+        // Radio con stesso name: gli altri si tolgono da soli
         selectPaymentMode(value);
-        setTimeout(()=>{ window.__selectingPayMode = false; syncPaymentModeChoices(); }, 50);
       });
-      const txtWrap = document.createElement('span');
+      // Clic sulla riga = clic sulla radio (senza label)
+      row.addEventListener('click', (e)=>{
+        if(e.target.closest('button')) return;
+        if(e.target === radio) return;
+        radio.click();
+      });
+      const txtWrap = document.createElement('div');
       txtWrap.style.display = 'flex';
       txtWrap.style.flexDirection = 'column';
       txtWrap.style.gap = '4px';
       txtWrap.style.flex = '1';
-      const titleEl = document.createElement('span');
+      const titleEl = document.createElement('div');
       titleEl.textContent = title;
       titleEl.style.fontWeight = '700';
       titleEl.style.lineHeight = '1.3';
       txtWrap.appendChild(titleEl);
       if(subtitle){
-        const sub = document.createElement('span');
+        const sub = document.createElement('div');
         sub.textContent = subtitle;
         sub.style.fontSize = '.85em';
         sub.style.lineHeight = '1.4';
@@ -338,7 +345,6 @@
         btn.style.fontWeight = '700';
         btn.style.fontSize = '.85em';
         btn.style.alignSelf = 'flex-start';
-        btn.style.zIndex = '2';
         btn.addEventListener('click', (e)=>{
           e.preventDefault();
           e.stopPropagation();
@@ -346,9 +352,9 @@
         });
         txtWrap.appendChild(btn);
       }
-      label.appendChild(cb);
-      label.appendChild(txtWrap);
-      return label;
+      row.appendChild(radio);
+      row.appendChild(txtWrap);
+      return row;
     };
     wrap.appendChild(makeRow('pay-mode-full','full','Carta o bonifico - prezzo pieno','Prezzo pieno. Pagamento con carta o bonifico da IBAN a IBAN.','pay-unlock-bonifico', doUnlockBonifico));
     wrap.appendChild(makeRow('pay-mode-cash','cash',"Contanti all'ingresso - sconto 15%",'Sconto 15% su camera + supplemento terzo ospite. Paghi in contanti all\'ingresso.', null, null));
@@ -371,9 +377,6 @@
     if(payment.value === 'full' && !isBonificoUnlocked()) payment.value = 'cash';
     if(payment.value === 'deposit' && !isAccontoUnlocked()) payment.value = 'cash';
     syncPaymentModeChoices();
-    document.querySelectorAll('#payment-mode-choices input[type="checkbox"]').forEach(cb=>{
-      cb.checked = (cb.getAttribute('data-pay-mode') === payment.value);
-    });
     return wrap;
   }
   let lastTotalCents = 0, lastDepositCents = 0, lastBaseTotalCents = 0, lastNights = 0;
@@ -543,7 +546,6 @@
     const target = e.target;
     if(!target || !target.closest) return false;
     if(target.closest('#client-notes')) return false;
-    // Non bloccare i pulsanti di sblocco e le spunte di pagamento - servono alla struttura per sbloccare
     if(target.closest('#pay-unlock-bonifico, #pay-unlock-acconto, #payment-mode-choices')) return false;
     const inPreventivo = target.closest('#booking-form') || (target.closest && target.closest('button, input[type="submit"], a') && /preventivo/i.test((target.textContent || '') + ' ' + (target.id || '') + ' ' + (target.className || '')));
     if(!inPreventivo) return false;
