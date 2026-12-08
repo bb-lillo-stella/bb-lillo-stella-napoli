@@ -58,17 +58,13 @@
   const PAY_UNLOCK_MINUTES = 30;
   // ===== NAZIONALITA: EUROPA + AFRICA + AMERICA LATINA =====
   const NATIONALITIES = [
-    // EUROPA
     'Albanese','Andorrana','Austriaca','Belga','Bielorussa','Bosniaca','Britannica','Bulgara','Cipriota','Croata','Ceca','Danese','Estone','Finlandese','Francese','Tedesca','Greca','Ungherese','Irlandese','Islandese','Italiana','Kosovara','Lettone','Liechtensteinese','Lituana','Lussemburghese','Macedone','Maltese','Moldava','Monegasca','Montenegrina','Norvegese','Olandese','Polacca','Portoghese','Rumena','Russa','Sammarinese','Serba','Slovacca','Slovena','Spagnola','Svedese','Svizzera','Ucraina','Vaticana',
-    // AFRICA
     'Algerina','Angolana','Beninese','Botsuaniana','Burkinabé','Burundese','Camerunese','Capoverdiana','Centrafricana','Ciadiana','Comoriana','Congolese (Rep. del Congo)','Congolese (Rep. Dem. del Congo)','Ivoriana','Gibutiana','Egiziana','Equatoguineana','Eritrea','Etiope','Gabonese','Gambiana','Ghanese','Guineana','Guineana-Bissau','Keniota','Lesothiana','Liberiana','Libica','Malgascia','Malawiana','Maliana','Mauritana','Mauriziana','Marocchina','Mozambicana','Namibiana','Nigerina','Nigeriana','Ruandese','Santomense','Senegalese','Seychellese','Sierraleonese','Somala','Sudafricana','Sudsudanese','Sudanese','Eswatiniana','Tanzaniana','Togolese','Tunisina','Ugandese','Zambiana','Zimbabwiana','Saharawi',
-    // AMERICA LATINA + CARAIBI
     'Argentina','Boliviana','Brasiliana','Cilena','Colombiana','Costaricana','Cubana','Dominicana','Ecuadoregna','Salvadoregna','Guatemalteca','Haitiana','Honduregna','Messicana','Nicaraguense','Panamense','Paraguaiana','Peruviana','Portoricana','Uruguaiana','Venezuelana','Beliziana','Giamaicana','Trinidense','Barbadosiana','Bahamense','Grenadina','Santaluciana','Vincentina','Antiguana','Dominicese','Kittitiana','Surinamese','Guyanense'
   ];
   function injectNationalityDatalist(){
     const field = document.querySelector('#client-nationality');
     if(!field) return null;
-    // Se è già una SELECT, la riempiamo con le nazionalità
     if(field.tagName === 'SELECT'){
       if(field.querySelector('option[value="Italiana"]')) return field;
       field.innerHTML = '';
@@ -82,7 +78,6 @@
       });
       return field;
     }
-    // Se è un INPUT: tendina con autocompletamento alle prime lettere
     let list = document.getElementById('nationality-list');
     if(!list){
       list = document.createElement('datalist');
@@ -97,6 +92,51 @@
     field.setAttribute('list', 'nationality-list');
     field.setAttribute('autocomplete', 'off');
     field.setAttribute('placeholder', 'Scrivi le prime lettere, es. Ita… / Bra… / Mar…');
+    return field;
+  }
+  // ===== CITTA DI RESIDENZA: ITALIA (piccole città con provincia) + EUROPA =====
+  const CITIES = [
+    // CAMPANIA - Napoli e provincia
+    'Napoli (NA)','Acerra (NA)','Afragola (NA)','Agerola (NA)','Anacapri (NA)','Arzano (NA)','Bacoli (NA)','Barano d\'Ischia (NA)','Boscoreale (NA)','Boscotrecase (NA)','Brusciano (NA)','Caivano (NA)','Calvizzano (NA)','Camposano (NA)','Capri (NA)','Carbonara di Nola (NA)','Cardito (NA)','Casalnuovo di Napoli (NA)','Casamarciano (NA)','Casamicciola Terme (NA)','Casandrino (NA)','Casavatore (NA)','Casola di Napoli (NA)','Casoria (NA)','Castellammare di Stabia (NA)','Castello di Cisterna (NA)','Cercola (NA)','Cicciano (NA)','Cimitile (NA)','Comiziano (NA)','Crispano (NA)','Ercolano (NA)','Forio (NA)','Frattamaggiore (NA)','Frattaminore (NA)','Giugliano in Campania (NA)','Gragnano (NA)','Grumo Nevano (NA)','Ischia (NA)','Lacco Ameno (NA)','Lettere (NA)','Liveri (NA)','Marano di Napoli (NA)','Mariglianella (NA)','Marigliano (NA)','Massa Lubrense (NA)','Melito di Napoli (NA)','Meta (NA)','Monte di Procida (NA)','Mugnano di Napoli (NA)','Nola (NA)','Ottaviano (NA)','Palma Campania (NA)','Piano di Sorrento (NA)','Pimonte (NA)','Poggiomarino (NA)','Pollena Trocchia (NA)','Pomigliano d\'Arco (NA)','Pompei (NA)','Portici (NA)','Pozzuoli (NA)','Procida (NA)','Qualiano (NA)','Quarto (NA)','Roccarainola (NA)','San Gennaro Vesuviano (NA)','San Giorgio a Cremano (NA)','San Giuseppe Vesuviano (NA)','San Paolo Bel Sito (NA)','San Sebastiano al Vesuvio (NA)','San Vitaliano (NA)','Santa Maria la Carità (NA)','Sant\'Agnello (NA)','Sant\'Anastasia (NA)','Sant\'Antimo (NA)','Sant\'Antonio Abate (NA)','Santa Maria la Carità (NA)','Saviano (NA)','Scisciano (NA)','Serrara Fontana (NA)','Somma Vesuviana (NA)','Sorrento (NA)','Striano (NA)','Terzigno (NA)','Torre Annunziata (NA)','Torre del Greco (NA)','Trecase (NA)','Tufino (NA)','Vico Equense (NA)','Villaricca (NA)','Visciano (NA)','Volla (NA)',
+    // CAMPANIA - altre province
+    'Avellino (AV)','Ariano Irpino (AV)','Atripalda (AV)','Montella (AV)','Solofra (AV)','Benevento (BN)','Telese Terme (BN)','Montesarchio (BN)','Caserta (CE)','Aversa (CE)','Capua (CE)','Maddaloni (CE)','Marcianise (CE)','Mondragone (CE)','Santa Maria Capua Vetere (CE)','Sessa Aurunca (CE)','Teverola (CE)','Salerno (SA)','Agropoli (SA)','Amalfi (SA)','Battipaglia (SA)','Cava de\' Tirreni (SA)','Eboli (SA)','Nocera Inferiore (SA)','Nocera Superiore (SA)','Pagani (SA)','Positano (SA)','Ravello (SA)','Scafati (SA)','Vietri sul Mare (SA)',
+    // ITALIA - capoluoghi e grandi città
+    'Roma (RM)','Milano (MI)','Torino (TO)','Firenze (FI)','Bologna (BO)','Genova (GE)','Venezia (VE)','Verona (VR)','Bari (BA)','Catania (CT)','Palermo (PA)','Messina (ME)','Trieste (TS)','Padova (PD)','Brescia (BS)','Parma (PR)','Modena (MO)','Reggio Emilia (RE)','Perugia (PG)','Livorno (LI)','Cagliari (CA)','Ancona (AN)','Pescara (PE)','L\'Aquila (AQ)','Trento (TN)','Bolzano (BZ)','Udine (UD)','Lecce (LE)','Taranto (TA)','Foggia (FG)','Brindisi (BR)','Cosenza (CS)','Reggio Calabria (RC)','Catanzaro (CZ)','Crotone (KR)','Vibo Valentia (VV)','Sassari (SS)','Nuoro (NU)','Oristano (OR)','Olbia (SS)','Aosta (AO)','Asti (AT)','Alessandria (AL)','Cuneo (CN)','Novara (NO)','Vercelli (VC)','Biella (BI)','Verbania (VB)','Varese (VA)','Como (CO)','Lecco (LC)','Bergamo (BG)','Cremona (CR)','Mantova (MN)','Pavia (PV)','Lodi (LO)','Monza (MB)','Sondrio (SO)','Vicenza (VI)','Treviso (TV)','Belluno (BL)','Rovigo (RO)','Pordenone (PN)','Gorizia (GO)','La Spezia (SP)','Savona (SV)','Imperia (IM)','Massa (MS)','Lucca (LU)','Pistoia (PI)','Pisa (PI)','Prato (PO)','Arezzo (AR)','Siena (SI)','Grosseto (GR)','Pesaro (PU)','Macerata (MC)','Ascoli Piceno (AP)','Fermo (FM)','Terni (TR)','Rieti (RI)','Viterbo (VT)','Frosinone (FR)','Latina (LT)','Chieti (CH)','Teramo (TE)','Campobasso (CB)','Isernia (IS)','Potenza (PZ)','Matera (MT)','Avellino (AV)','Benevento (BN)','Andria (BT)','Barletta (BT)','Trani (BT)','Siracusa (SR)','Ragusa (RG)','Trapani (TP)','Agrigento (AG)','Caltanissetta (CL)','Enna (EN)',
+    // ITALIA - piccole città / comuni con provincia
+    'Sesto San Giovanni (MI)','Cinisello Balsamo (MI)','Legnano (MI)','Rho (MI)','Cologno Monzese (MI)','Paderno Dugnano (MI)','Rozzano (MI)','San Donato Milanese (MI)','Corsico (MI)','Abbiategrasso (MI)','Magenta (MI)','Gorgonzola (MI)','Gallarate (VA)','Busto Arsizio (VA)','Saronno (VA)','Lugano (VA)','Desio (MB)','Seregno (MB)','Lissone (MB)','Vimercate (MB)','Treviglio (BG)','Seriate (BG)','Dalmine (BG)','Romano di Lombardia (BG)','Chiari (BS)','Desenzano del Garda (BS)','Lumezzane (BS)','Rovato (BS)','Castelfranco Veneto (TV)','Conegliano (TV)','Montebelluna (TV)','Mestre (VE)','Chioggia (VE)','San Donà di Piave (VE)','Jesolo (VE)','Abano Terme (PD)','Este (PD)','Monselice (PD)','Schio (VI)','Bassano del Grappa (VI)','Valdagno (VI)','Arzignano (VI)','Thiene (VI)','Rovereto (TN)','Pergine Valsugana (TN)','Merano (BZ)','Bressanone (BZ)','Brunico (BZ)','Pinerolo (TO)','Collegno (TO)','Rivoli (TO)','Moncalieri (TO)','Nichelino (TO)','Settimo Torinese (TO)','Chieri (TO)','Ivrea (TO)','Alba (CN)','Bra (CN)','Fossano (CN)','Mondovì (CN)','Saluzzo (CN)','Rapallo (GE)','Chiavari (GE)','Lavagna (GE)','Sestri Levante (GE)','Albenga (SV)','Cairo Montenotte (SV)','Viareggio (LU)','Camaiore (LU)','Pietrasanta (LU)','Empoli (FI)','Scandicci (FI)','Sesto Fiorentino (FI)','Campi Bisenzio (FI)','Bagno a Ripoli (FI)','Pontedera (PI)','Cascina (PI)','San Miniato (PI)','Volterra (PI)','Cecina (LI)','Piombino (LI)','Rosignano Marittimo (LI)','Colle di Val d\'Elsa (SI)','Poggibonsi (SI)','Montepulciano (SI)','Orvieto (TR)','Foligno (PG)','Città di Castello (PG)','Spoleto (PG)','Assisi (PG)','Gubbio (PG)','Senigallia (AN)','Jesi (AN)','Fabriano (AN)','Fano (PU)','Urbino (PU)','Civitanova Marche (MC)','Recanati (MC)','San Benedetto del Tronto (AP)','Giulianova (TE)','Roseto degli Abruzzi (TE)','Avezzano (AQ)','Sulmona (AQ)','Lanciano (CH)','Vasto (CH)','Ortona (CH)','Termoli (CB)','Aprilia (LT)','Cisterna di Latina (LT)','Terracina (LT)','Formia (LT)','Gaeta (LT)','Anzio (RM)','Nettuno (RM)','Albano Laziale (RM)','Frascati (RM)','Guidonia Montecelio (RM)','Tivoli (RM)','Velletri (RM)','Civitavecchia (RM)','Fiumicino (RM)','Pomezia (RM)','Ardea (RM)','Monterotondo (RM)','Ostia (RM)','Bracciano (RM)','Cassino (FR)','Alatri (FR)','Sora (FR)','Civitavecchia (RM)','Viterbo (VT)','Tarquinia (VT)','Montalto di Castro (VT)','Acquapendente (VT)','Molfetta (BA)','Monopoli (BA)','Altamura (BA)','Corato (BA)','Bitonto (BA)','Triggiano (BA)','Modugno (BA)','Conversano (BA)','Martina Franca (TA)','Grottaglie (TA)','Manduria (TA)','San Severo (FG)','Cerignola (FG)','Manfredonia (FG)','Lucera (FG)','Fasano (BR)','Ostuni (BR)','Francavilla Fontana (BR)','Mesagne (BR)','Copertino (LE)','Nardò (LE)','Galatina (LE)','Gallipoli (LE)','Maglie (LE)','Tricase (LE)','Corigliano-Rossano (CS)','Rende (CS)','Castrovillari (CS)','Paola (CS)','Scalea (CS)','Lamezia Terme (CZ)','Soverato (CZ)','Gioia Tauro (RC)','Palmi (RC)','Siderno (RC)','Locri (RC)','Alghero (SS)','Olbia (SS)','La Maddalena (SS)','Carbonia (SU)','Iglesias (SU)','Quartu Sant\'Elena (CA)','Selargius (CA)','Assemini (CA)','Capoterra (CA)','Sestu (CA)','Monserrato (CA)','Acireale (CT)','Caltagirone (CT)','Paternò (CT)','Misterbianco (CT)','Giarre (CT)','Adrano (CT)','Belpasso (CT)','Biancavilla (CT)','Taormina (ME)','Barcellona Pozzo di Gotto (ME)','Milazzo (ME)','Patti (ME)','Capo d\'Orlando (ME)','Bagheria (PA)','Carini (PA)','Monreale (PA)','Partinico (PA)','Termini Imerese (PA)','Cefalù (PA)','Corleone (PA)','Alcamo (TP)','Marsala (TP)','Mazara del Vallo (TP)','Castelvetrano (TP)','Erice (TP)','Sciacca (AG)','Licata (AG)','Canicattì (AG)','Favara (AG)','Gela (CL)','Niscemi (CL)','Vittoria (RG)','Modica (RG)','Comiso (RG)','Scicli (RG)','Pozzallo (RG)','Avola (SR)','Lentini (SR)','Augusta (SR)','Noto (SR)','Floridia (SR)','Enna (EN)','Piazza Armerina (EN)',
+    // EUROPA - capitali e grandi città
+    'Parigi (Francia)','Lione (Francia)','Marsiglia (Francia)','Nizza (Francia)','Bordeaux (Francia)','Nantes (Francia)','Lille (Francia)','Tolosa (Francia)','Montpellier (Francia)','Strasburgo (Francia)','Londra (Regno Unito)','Manchester (Regno Unito)','Birmingham (Regno Unito)','Edimburgo (Regno Unito)','Glasgow (Regno Unito)','Liverpool (Regno Unito)','Bristol (Regno Unito)','Leeds (Regno Unito)','Madrid (Spagna)','Barcellona (Spagna)','Valencia (Spagna)','Siviglia (Spagna)','Bilbao (Spagna)','Malaga (Spagna)','Alicante (Spagna)','Granada (Spagna)','Saragozza (Spagna)','Palma di Maiorca (Spagna)','Berlino (Germania)','Monaco di Baviera (Germania)','Amburgo (Germania)','Colonia (Germania)','Francoforte (Germania)','Stoccarda (Germania)','Düsseldorf (Germania)','Dortmund (Germania)','Essen (Germania)','Lipsia (Germania)','Dresda (Germania)','Hannover (Germania)','Norimberga (Germania)','Amsterdam (Paesi Bassi)','Rotterdam (Paesi Bassi)','L\'Aia (Paesi Bassi)','Utrecht (Paesi Bassi)','Eindhoven (Paesi Bassi)','Bruxelles (Belgio)','Anversa (Belgio)','Gand (Belgio)','Bruges (Belgio)','Liegi (Belgio)','Lussemburgo (Lussemburgo)','Vienna (Austria)','Graz (Austria)','Linz (Austria)','Salisburgo (Austria)','Innsbruck (Austria)','Zurigo (Svizzera)','Ginevra (Svizzera)','Basilea (Svizzera)','Berna (Svizzera)','Losanna (Svizzera)','Lucerna (Svizzera)','Lisbona (Portogallo)','Porto (Portogallo)','Braga (Portogallo)','Coimbra (Portogallo)','Faro (Portogallo)','Atene (Grecia)','Salonicco (Grecia)','Patrasso (Grecia)','Heraklion (Grecia)','Rodi (Grecia)','Stoccolma (Svezia)','Göteborg (Svezia)','Malmö (Svezia)','Uppsala (Svezia)','Oslo (Norvegia)','Bergen (Norvegia)','Trondheim (Norvegia)','Copenaghen (Danimarca)','Aarhus (Danimarca)','Odense (Danimarca)','Helsinki (Finlandia)','Tampere (Finlandia)','Turku (Finlandia)','Oulu (Finlandia)','Reykjavik (Islanda)','Dublino (Irlanda)','Cork (Irlanda)','Galway (Irlanda)','Varsavia (Polonia)','Cracovia (Polonia)','Danzica (Polonia)','Wroclaw (Polonia)','Poznan (Polonia)','Lodz (Polonia)','Praga (Repubblica Ceca)','Brno (Repubblica Ceca)','Ostrava (Repubblica Ceca)','Bratislava (Slovacchia)','Kosice (Slovacchia)','Budapest (Ungheria)','Debrecen (Ungheria)','Szeged (Ungheria)','Bucarest (Romania)','Cluj-Napoca (Romania)','Timisoara (Romania)','Iasi (Romania)','Sofia (Bulgaria)','Plovdiv (Bulgaria)','Varna (Bulgaria)','Zagabria (Croazia)','Spalato (Croazia)','Fiume (Croazia)','Dubrovnik (Croazia)','Lubiana (Slovenia)','Maribor (Slovenia)','Belgrado (Serbia)','Novi Sad (Serbia)','Sarajevo (Bosnia)','Mostar (Bosnia)','Skopje (Macedonia del Nord)','Tirana (Albania)','Durazzo (Albania)','Valona (Albania)','Podgorica (Montenegro)','Pristina (Kosovo)','Kiev (Ucraina)','Leopoli (Ucraina)','Odessa (Ucraina)','Kharkiv (Ucraina)','Minsk (Bielorussia)','Vilnius (Lituania)','Kaunas (Lituania)','Riga (Lettonia)','Tallinn (Estonia)','Tartu (Estonia)','La Valletta (Malta)','Nicosia (Cipro)','Limassol (Cipro)','Monaco (Principato di Monaco)','Andorra la Vella (Andorra)','San Marino (San Marino)','Città del Vaticano (Vaticano)','Mosca (Russia)','San Pietroburgo (Russia)','Istanbul (Turchia)','Ankara (Turchia)','Izmir (Turchia)','Antalya (Turchia)'
+  ];
+  function injectCityDatalist(){
+    const field = document.querySelector('#client-city');
+    if(!field) return null;
+    if(field.tagName === 'SELECT'){
+      if(field.querySelector('option[value="Napoli (NA)"]')) return field;
+      field.innerHTML = '';
+      const empty = document.createElement('option');
+      empty.value = ''; empty.textContent = 'Seleziona città di residenza…';
+      field.appendChild(empty);
+      CITIES.forEach(c=>{
+        const o = document.createElement('option');
+        o.value = c; o.textContent = c;
+        field.appendChild(o);
+      });
+      return field;
+    }
+    let list = document.getElementById('city-list');
+    if(!list){
+      list = document.createElement('datalist');
+      list.id = 'city-list';
+      CITIES.forEach(c=>{
+        const o = document.createElement('option');
+        o.value = c;
+        list.appendChild(o);
+      });
+      document.body.appendChild(list);
+    }
+    field.setAttribute('list', 'city-list');
+    field.setAttribute('autocomplete', 'off');
+    field.setAttribute('placeholder', 'Scrivi le prime lettere, es. Na… / Po… / Acer…');
     return field;
   }
   function stripGreetingForConfirm(msg){
@@ -750,9 +790,9 @@
     sec.querySelector('#pay-confirm-copy')?.addEventListener('click', async ()=>{ const msgEl = sec.querySelector('#pay-topup-msg'); const preview = sec.querySelector('#pay-confirm-preview'); update(); const msg = stripGreetingForConfirm(buildConfirmMessage()); if(preview) preview.textContent = msg; try{ await navigator.clipboard.writeText(msg); if(msgEl){ msgEl.style.color='#0a7a2f'; msgEl.textContent = isOwnerDeductChecked() ? 'Conferma copiata con detrazione ricarica.' : 'Conferma copiata SENZA detrazione (spunta non attiva).'; } }catch(_){ if(msgEl) msgEl.textContent='Copia manuale dal riquadro sotto.'; } const href = `https://wa.me/${PAY_WHATSAPP}?text=${encodeURIComponent(msg)}`; window.open(href, '_blank', 'noopener,noreferrer'); });
     refreshPayPreviews();
   }
-  injectCompactCSS(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); injectPaymentModeChoices(); injectNationalityDatalist(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); reorderClientNotesAboveBooking();
-  setTimeout(()=>{ injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); injectPaymentModeChoices(); injectNationalityDatalist(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); reorderClientNotesAboveBooking(); update(); }, 500);
-  setTimeout(()=>{ renameGalleryTo05(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); injectPaymentModeChoices(); injectNationalityDatalist(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); reorderClientNotesAboveBooking(); }, 1500);
+  injectCompactCSS(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); injectPaymentModeChoices(); injectNationalityDatalist(); injectCityDatalist(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); reorderClientNotesAboveBooking();
+  setTimeout(()=>{ injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); injectPaymentModeChoices(); injectNationalityDatalist(); injectCityDatalist(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); reorderClientNotesAboveBooking(); update(); }, 500);
+  setTimeout(()=>{ renameGalleryTo05(); injectPaymentSection(); injectOwnerDeduct(); injectNightsSelect(); injectPaymentModeChoices(); injectNationalityDatalist(); injectCityDatalist(); stripACForSingola(); addACToRooms(); fixTopBlueBand(); removePaymentConditions(); removeDeductRowFromDarkBand(); reorderClientNotesAboveBooking(); }, 1500);
   try{
     const obs = new MutationObserver(()=>{ fixTopBlueBand(); removePaymentConditions(); });
     obs.observe(document.body, {childList:true, subtree:true});
